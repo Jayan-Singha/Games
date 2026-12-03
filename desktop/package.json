@@ -5,7 +5,7 @@
   "description": "Desktop (Windows) wrapper for the fun-games browser games",
   "author": "Jayan Singha",
   "main": "main.js",
-  "repository": "github:Jayan-Singha/fun-games",
+  "repository": "github:Jayan-Singha/games",
   "scripts": {
     "start": "electron .",
     "build:vinecrawl": "node build.js vinecrawl",

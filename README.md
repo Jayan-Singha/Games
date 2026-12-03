@@ -4,7 +4,7 @@ Small original games. Each one is a single HTML file, and each one is also built
 
 ## Download for Windows
 
-Go to **[Releases → Latest games](https://github.com/Jayan-Singha/fun-games/releases/latest)** and pick a game:
+Go to **[Releases → Latest games](https://github.com/Jayan-Singha/games/releases/latest)** and pick a game:
 
 - `Name-portable.exe` runs straight away, nothing to install.
 - `Name-Setup.exe` installs it with Start menu and desktop shortcuts.
@@ -13,7 +13,7 @@ Windows may say "Windows protected your PC" because the games aren't code-signed
 
 ## Play in the browser
 
-[jayan-singha.github.io/fun-games](https://jayan-singha.github.io/fun-games/)
+[jayan-singha.github.io/games](https://jayan-singha.github.io/games/)
 
 | Game | What it is |
 | --- | --- |
