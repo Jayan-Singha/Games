@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crossfield</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap">
+<style>
+/* VOICE: playful, cosy garden toy (sister game to Vinecrawl)
+   IDEA: a three by three garden bed where twigs (X) and berry rings (O) race to make a row
+   COLOUR and TYPE: warm wood frame, loam squares, twig brown vs berry red; Fredoka */
+:root{color-scheme:light dark;--bg:light-dark(#f3ead8,#17120d);--ink:light-dark(#2b1d12,#f2e7d3);--soft:light-dark(#7a6450,#b9a58c);--wood:light-dark(#8a5a35,#5a3a22);--leaf:#5fae4e;--berry:#e0315b;--twig:#e9b65c;--panel:light-dark(#fffaf0,#231a13);--soil:#3b2a1c;--soil2:#45311f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;-webkit-tap-highlight-color:transparent}
+.wrap{width:min(100%,560px);padding:16px max(3vw,12px) 24px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:clamp(32px,7vw,46px);line-height:1.05;font-weight:700;letter-spacing:-.5px}
+h1 span{display:block;font-size:15px;font-weight:400;color:var(--soft);letter-spacing:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{background:var(--panel);color:var(--ink);box-shadow:0 3px 0 var(--wood);font-size:15px;padding:0 14px;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--leaf);color:#fff;box-shadow:0 3px 0 #3b7a2f}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.scores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sc{background:var(--panel);border-radius:14px;padding:6px 12px;text-align:center;box-shadow:0 2px 0 var(--wood);border:2px solid transparent;transition:border-color .2s}
+.sc.on{border-color:var(--leaf)}
+.sc b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.sc small{font-size:13px;color:var(--soft);display:flex;align-items:center;justify-content:center;gap:6px}
+.sc svg{width:16px;height:16px}
+.bed{position:relative;aspect-ratio:1;width:100%;border-radius:22px;padding:12px;background:linear-gradient(160deg,#a8743f,var(--wood) 60%,#4a2f1b);box-shadow:0 10px 0 #3a2414,0 18px 30px rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.25)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;height:100%}
+.cell{position:relative;border:0;border-radius:12px;padding:0;min-height:0;cursor:pointer;background:radial-gradient(circle at 30% 25%,var(--soil2),var(--soil));box-shadow:inset 0 3px 8px rgba(0,0,0,.45);transition:background .15s}
+.cell:hover:not(:disabled){background:radial-gradient(circle at 30% 25%,#55402a,var(--soil))}
+.cell:disabled{cursor:default}
+.cell:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
+.cell svg{position:absolute;inset:14%;width:72%;height:72%;overflow:visible}
+.cell .ghost{opacity:0;transition:opacity .15s}
+.cell:hover:not(:disabled) .ghost,.cell:focus-visible:not(:disabled) .ghost{opacity:.25}
+.cell.win{background:radial-gradient(circle at 30% 25%,#4f6b2e,#2f4319)}
+.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:ink .32s ease-out forwards}
+.draw.b{animation-delay:.16s}
+@keyframes ink{to{stroke-dashoffset:0}}
+.pop{animation:pop .3s ease-out}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+.status{min-height:30px;text-align:center;font-size:19px;font-weight:600}
+.ov{position:absolute;inset:12px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;background:rgba(25,16,9,.62);color:#f7eedd;backdrop-filter:blur(2px);animation:fade .25s ease-out}
+.ov[hidden]{display:none}
+@keyframes fade{from{opacity:0}}
+.ov h2{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05}
+.ov p{margin:0;max-width:30ch;color:#e6d7bf}
+button{font:600 17px Fredoka,system-ui,sans-serif;min-height:44px;padding:0 22px;border:0;border-radius:999px;cursor:pointer;background:var(--berry);color:#fff;box-shadow:0 4px 0 #9c1d3c}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid var(--leaf);outline-offset:3px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--soft);font-size:14px}
+.bar button{background:var(--panel);color:var(--ink);box-shadow:0 3px 0 var(--wood);font-size:15px;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.draw{stroke-dashoffset:0}button:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Crossfield<span>Twigs against berries. Three in a row takes the bed.</span></h1>
+
+  <div class="row">
+    <div class="seg" role="group" aria-label="Mode">
+      <button data-mode="cpu" aria-pressed="true">vs Computer</button>
+      <button data-mode="pvp" aria-pressed="false">2 Players</button>
+    </div>
+    <div class="seg" role="group" aria-label="Difficulty" id="diffs">
+      <button data-diff="easy" aria-pressed="false">Easy</button>
+      <button data-diff="medium" aria-pressed="true">Medium</button>
+      <button data-diff="hard" aria-pressed="false">Hard</button>
+    </div>
+  </div>
+
+  <div class="scores">
+    <div class="sc" id="scX"><small><svg viewBox="0 0 20 20"><path d="M4 4L16 16M16 4L4 16" stroke="var(--twig)" stroke-width="3.5" stroke-linecap="round"/></svg><span id="nameX">You</span></small><b id="sX">0</b></div>
+    <div class="sc"><small>Draws</small><b id="sD">0</b></div>
+    <div class="sc" id="scO"><small><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="none" stroke="var(--berry)" stroke-width="3.5"/></svg><span id="nameO">Computer</span></small><b id="sO">0</b></div>
+  </div>
+
+  <div class="bed">
+    <div class="grid" id="grid" role="grid" aria-label="Board"></div>
+    <div class="ov" id="ov" hidden>
+      <h2 id="ovT"></h2>
+      <p id="ovP"></p>
+      <button id="again">Play again</button>
+    </div>
+  </div>
+
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="bar">
+    <span>Starting player swaps every round.</span>
+    <button id="reset">Reset scores</button>
+  </div>
+</div>
+
+<script>
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const SVG={
+  X:'<svg viewBox="0 0 100 100"><path class="draw" style="--len:120" d="M18 18L82 82" stroke="var(--twig)" stroke-width="14" stroke-linecap="round" fill="none"/><path class="draw b" style="--len:120" d="M82 18L18 82" stroke="var(--twig)" stroke-width="14" stroke-linecap="round" fill="none"/><circle cx="64" cy="36" r="5" fill="var(--leaf)" class="pop"/></svg>',
+  O:'<svg viewBox="0 0 100 100"><circle class="draw" style="--len:210" cx="50" cy="50" r="33" stroke="var(--berry)" stroke-width="14" fill="none" transform="rotate(-90 50 50)"/><circle cx="40" cy="38" r="4" fill="#fff" opacity=".6"/></svg>',
+};
+const ghost=p=>SVG[p].replace('<svg','<svg class="ghost"').replace(/class="draw( b)?"/g,'');
+const $=id=>document.getElementById(id);
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('crossfield.'+k));localStorage.setItem('crossfield.'+k,JSON.stringify(v))}catch(e){return null}};
+
+let mode=store('mode')||'cpu',diff=store('diff')||'medium';
+let board,turn,starter='X',over,busy=false,timer;
+let scores=store('scores')||{cpu:{X:0,O:0,D:0},pvp:{X:0,O:0,D:0}};
+
+const cells=[];
+for(let i=0;i<9;i++){
+  const b=document.createElement('button');
+  b.className='cell';b.setAttribute('role','gridcell');
+  b.addEventListener('click',()=>human(i));
+  b.addEventListener('keydown',e=>{
+    const m={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[e.key];
+    if(m!==undefined){e.preventDefault();cells[(i+m+9)%9].focus()}
+  });
+  $('grid').appendChild(b);cells.push(b);
+}
+
+function winner(bd){
+  for(const l of LINES){const[a,b,c]=l;if(bd[a]&&bd[a]===bd[b]&&bd[a]===bd[c])return{p:bd[a],line:l}}
+  return bd.every(Boolean)?{p:'D'}:null;
+}
+
+// Minimax with depth so the computer wins fast and loses slow.
+function minimax(bd,me,player,depth){
+  const w=winner(bd);
+  if(w)return w.p==='D'?0:(w.p===me?10-depth:depth-10);
+  let best=player===me?-Infinity:Infinity;
+  for(let i=0;i<9;i++)if(!bd[i]){
+    bd[i]=player;
+    const s=minimax(bd,me,player==='X'?'O':'X',depth+1);
+    bd[i]=null;
+    best=player===me?Math.max(best,s):Math.min(best,s);
+  }
+  return best;
+}
+function bestMove(bd,me){
+  let best=-Infinity,moves=[];
+  for(let i=0;i<9;i++)if(!bd[i]){
+    bd[i]=me;const s=minimax(bd,me,me==='X'?'O':'X',1);bd[i]=null;
+    if(s>best){best=s;moves=[i]}else if(s===best)moves.push(i);
+  }
+  return moves[Math.floor(Math.random()*moves.length)];
+}
+function cpuMove(){
+  const free=board.map((v,i)=>v?null:i).filter(v=>v!==null);
+  const r=Math.random();
+  if(diff==='easy'&&r<.75)return free[Math.floor(Math.random()*free.length)];
+  if(diff==='medium'&&r<.3)return free[Math.floor(Math.random()*free.length)];
+  return bestMove(board.slice(),'O');
+}
+
+function names(){return mode==='cpu'?{X:'You',O:'Computer'}:{X:'Twigs',O:'Berries'}}
+
+function render(){
+  const n=names();
+  $('nameX').textContent=n.X;$('nameO').textContent=n.O;
+  const s=scores[mode];$('sX').textContent=s.X;$('sO').textContent=s.O;$('sD').textContent=s.D;
+  $('scX').classList.toggle('on',!over&&turn==='X');
+  $('scO').classList.toggle('on',!over&&turn==='O');
+  $('diffs').style.display=mode==='cpu'?'':'none';
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+  document.querySelectorAll('[data-diff]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.diff===diff));
+  cells.forEach((c,i)=>{
+    const locked=!!board[i]||over||busy;
+    c.disabled=locked;
+    if(!board[i])c.innerHTML=locked?'':ghost(turn);
+    c.setAttribute('aria-label',`Row ${Math.floor(i/3)+1}, column ${i%3+1}, ${board[i]==='X'?n.X:board[i]==='O'?n.O:'empty'}`);
+  });
+  if(!over)$('status').textContent=mode==='cpu'?(turn==='X'?'Your turn':'Computer is thinking…'):`${n[turn]}' turn`;
+}
+
+function place(i,p){
+  board[i]=p;cells[i].innerHTML=SVG[p];cells[i].disabled=true;
+  const w=winner(board);
+  if(w){finish(w);return true}
+  turn=p==='X'?'O':'X';return false;
+}
+
+function finish(w){
+  over=true;const n=names();
+  scores[mode][w.p]++;store('scores',scores);
+  if(w.line)w.line.forEach(i=>cells[i].classList.add('win'));
+  let t,p;
+  if(w.p==='D'){t='Tangle!';p='Nobody made a row. A draw.'}
+  else if(mode==='cpu'){t=w.p==='X'?'You win!':'Computer wins';p=w.p==='X'?(diff==='hard'?'Wait, that should not be possible.':'Nice row.'):'The berries take this bed.'}
+  else{t=`${n[w.p]} win!`;p='Three in a row.'}
+  $('status').textContent=t;
+  render();
+  setTimeout(()=>{$('ovT').textContent=t;$('ovP').textContent=p;$('ov').hidden=false;$('again').focus()},w.line?650:350);
+}
+
+function human(i){
+  if(over||busy||board[i])return;
+  if(mode==='cpu'&&turn!=='X')return;
+  if(place(i,turn))return;
+  if(mode==='cpu')cpuTurn();else render();
+}
+function cpuTurn(){
+  busy=true;render();
+  timer=setTimeout(()=>{busy=false;const m=cpuMove();if(!place(m,'O'))render();const f=cells.find(c=>!c.disabled);if(f&&document.activeElement===document.body)f.focus()},420+Math.random()*300);
+}
+
+function newRound(swap){
+  clearTimeout(timer);busy=false;
+  if(swap)starter=starter==='X'?'O':'X';
+  board=Array(9).fill(null);turn=starter;over=false;
+  cells.forEach(c=>{c.classList.remove('win');c.innerHTML=''});
+  $('ov').hidden=true;
+  render();
+  if(mode==='cpu'&&turn==='O')cpuTurn();
+}
+
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(mode===b.dataset.mode)return;mode=b.dataset.mode;store('mode',mode);starter='X';newRound(false)}));
+document.querySelectorAll('[data-diff]').forEach(b=>b.addEventListener('click',()=>{if(diff===b.dataset.diff)return;diff=b.dataset.diff;store('diff',diff);starter='X';newRound(false)}));
+$('again').addEventListener('click',()=>newRound(true));
+$('reset').addEventListener('click',()=>{scores[mode]={X:0,O:0,D:0};store('scores',scores);render()});
+
+newRound(false);
+</script>
+</body>
+</html>
