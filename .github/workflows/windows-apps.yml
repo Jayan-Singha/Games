@@ -1,0 +1,58 @@
+# Builds every game into Windows .exe files and puts them on the "Latest games" release.
+name: Windows apps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-apps
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        game: [vinecrawl, crossfield]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+        working-directory: desktop
+      - run: node build.js ${{ matrix.game }}
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.game }}
+          path: desktop/dist/${{ matrix.game }}/*.exe
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: exes
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest games
+          make_latest: true
+          body: |
+            Download a game and double-click it to play.
+
+            - `*-portable.exe` runs straight away, nothing to install.
+            - `*-Setup.exe` installs the game with a Start menu and desktop shortcut.
+
+            Windows may show "Windows protected your PC" because the games aren't code-signed. Click **More info**, then **Run anyway**.
+          files: exes/*.exe

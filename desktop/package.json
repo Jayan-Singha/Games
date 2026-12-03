@@ -1,0 +1,18 @@
+{
+  "name": "fun-games-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop (Windows) wrapper for the fun-games browser games",
+  "author": "Jayan Singha",
+  "main": "main.js",
+  "repository": "github:Jayan-Singha/fun-games",
+  "scripts": {
+    "start": "electron .",
+    "build:vinecrawl": "node build.js vinecrawl",
+    "build:crossfield": "node build.js crossfield"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  }
+}

@@ -1,0 +1,5 @@
+node_modules/
+desktop/dist/
+desktop/game/
+desktop/game.json
+desktop/builder.json
