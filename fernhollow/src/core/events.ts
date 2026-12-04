@@ -8,6 +8,8 @@ export interface GameEventMap {
   'level:ready': { level: LevelData };
   'player:jump': { x: number; y: number };
   'player:land': { x: number; y: number; impact: number };
+  /** Started (active) or stopped climbing a trunk. */
+  'player:climb': { x: number; y: number; active: boolean };
   /** Crouch-walking. The hunting system will use this for stealth. */
   'player:stalk': { active: boolean };
   /** The pounce leap. The hunting system will use this to catch prey. */

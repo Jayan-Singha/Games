@@ -17,7 +17,6 @@ import { Props } from '../world/Props';
 import { SceneAmbience } from '../scenery/Ambience';
 import { makePalette } from '../scenery/palette';
 import { currentSeason, currentTime, type SceneryState } from '../scenery/types';
-import { Tile } from '../world/tiles';
 import { HuntingSystem } from '../systems/hunting/HuntingSystem';
 import { ClanSystem } from '../systems/clan/ClanSystem';
 
@@ -74,7 +73,7 @@ export class PlayScene extends Phaser.Scene {
     const saved = gameState.data.checkpoints[this.level.data.id];
     this.checkpoint = saved ?? { ...this.level.data.playerStart };
     this.player = new PlayerCat(this, this.level, this.bus, this.checkpoint.x, this.checkpoint.y);
-    if (scenery.time === 'night') this.player.sprite.setTint(0xa3acd0);
+    if (scenery.time === 'night') this.player.tint = 0xa3acd0;
 
     this.controls = new Controls(this);
     this.rig = new CameraRig(this.cameras.main, this.level.widthPx, this.level.heightPx);
@@ -165,22 +164,7 @@ export class PlayScene extends Phaser.Scene {
     const g = this.debugGfx;
     g.clear();
     if (!this.debug) return;
-    const cam = this.cameras.main;
-    const c0 = Math.floor(cam.scrollX / TILE);
-    const r0 = Math.floor(cam.scrollY / TILE);
-    for (let col = c0; col <= c0 + Math.ceil(cam.width / TILE); col++) {
-      for (let row = r0; row <= r0 + Math.ceil(cam.height / TILE); row++) {
-        const t = this.level.tileAt(col, row);
-        if (t === Tile.Empty) continue;
-        // Only outline tiles on the surface; buried ones just add noise.
-        const buried = [this.level.tileAt(col, row - 1), this.level.tileAt(col - 1, row), this.level.tileAt(col + 1, row)].every(
-          (n) => n === Tile.Solid,
-        );
-        if (t === Tile.Solid && buried) continue;
-        const color = t === Tile.Solid ? 0xff5555 : t === Tile.OneWay ? 0x55aaff : 0xffcc33;
-        g.lineStyle(1, color, 0.6).strokeRect(col * TILE, row * TILE, TILE, TILE);
-      }
-    }
+    for (const c of this.level.climbables) g.lineStyle(1, 0xffcc33, 0.7).strokeRect(c.x - c.halfW, c.top, c.halfW * 2, c.bottom - c.top);
     const p = this.player;
     g.lineStyle(1, 0x00ff88, 1).strokeRect(p.x - 8, p.y - p.height, 16, p.height);
     g.fillStyle(0xffffff, 1).fillRect(p.x - 1, p.y - 1, 2, 2);

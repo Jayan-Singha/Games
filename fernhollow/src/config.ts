@@ -45,6 +45,13 @@ export const CAT = {
   pounceVelocityX: 360,
   pounceVelocityY: 260,
   pounceCooldown: 0.35,
+  /** Climbing trunks: much slower than walking (runSpeed 180). */
+  climbSpeed: 58,
+  climbAccel: 500,
+  /** Gap between the bark and the cat's centre while climbing. */
+  climbOffset: 5,
+  climbLeapX: 190,
+  climbLeapY: 250,
 
   /** Grace time to still jump after running off a ledge. */
   coyoteTime: 0.1,

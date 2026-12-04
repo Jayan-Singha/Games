@@ -98,6 +98,7 @@ export const CONTROLS_HELP = [
   ['Crouch / stalk', 'Down or S'],
   ['Pounce', 'Crouch, then Jump'],
   ['Drop off a branch', 'Tap Down twice'],
+  ['Climb a tree', 'Up at a trunk, Jump to leap off'],
   ['Interact', 'E  -  Y button (for later)'],
   ['Pause', 'Esc or P  -  Start'],
   ['Fullscreen / debug', 'F11 / F3'],

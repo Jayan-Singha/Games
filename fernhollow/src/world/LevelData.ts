@@ -14,9 +14,10 @@ export type Marker =
   /** Scent-marked border line between territories. */
   | { kind: 'border'; x: number; y: number; between: [string, string] }
   /** Purely visual props, drawn by the renderer. */
-  | { kind: 'prop'; x: number; y: number; prop: PropKind };
+  /** size: drawing size in pixels for trees (height); other props ignore it. */
+  | { kind: 'prop'; x: number; y: number; prop: PropKind; size?: number };
 
-export type PropKind = 'fern' | 'bush' | 'rock' | 'mushroom' | 'flower' | 'log' | 'boulder' | 'stump' | 'tree' | 'reeds';
+export type PropKind = 'fern' | 'bush' | 'rock' | 'mushroom' | 'flower' | 'log' | 'boulder' | 'stump' | 'tree' | 'pine' | 'birch' | 'reeds';
 
 export interface LevelData {
   id: string;
@@ -28,6 +29,8 @@ export interface LevelData {
   tiles: Tile[];
   playerStart: { x: number; y: number };
   markers: Marker[];
+  /** Solid objects on top of the ground (fallen logs, boulders), in pixels. */
+  blocks: { x: number; y: number; w: number; h: number }[];
   /** Which background set to use. */
   biome: 'forest';
 }

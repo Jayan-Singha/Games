@@ -7,13 +7,13 @@
 // either sticks to the ground under it or falls under gravity.
 import Phaser from 'phaser';
 import { CAT, PHYSICS_STEP, TILE } from '../config';
-import { CAT_FRAME } from '../art/catArt';
+import { PLAYER_PALETTE } from '../art/catArt';
+import { CatRig } from './CatRig';
 import type { Controls } from '../input/Controls';
 import type { EventBus } from '../core/events';
-import type { Level } from '../world/Level';
-import { Tile } from '../world/tiles';
+import type { Climbable, Level } from '../world/Level';
 
-export type CatMotion = 'idle' | 'run' | 'sprint' | 'stalk' | 'crouch' | 'skid' | 'jump' | 'fall' | 'pounce';
+export type CatMotion = 'idle' | 'run' | 'sprint' | 'stalk' | 'crouch' | 'skid' | 'jump' | 'fall' | 'pounce' | 'climb';
 
 export class PlayerCat {
   x: number;
@@ -29,7 +29,13 @@ export class PlayerCat {
   /** When true the cat ignores input (cutscenes, menus, being carried...). */
   frozen = false;
 
-  readonly sprite: Phaser.GameObjects.Sprite;
+  /** The trunk the cat is clinging to, and which side of it the trunk is on (+1 = right). */
+  climbing: Climbable | null = null;
+  climbSide: 1 | -1 = 1;
+  /** Colour multiplied over the cat (moonlight at night). */
+  tint: number | null = null;
+
+  readonly rig: CatRig;
 
   private sprinting = false;
   private coyote = 0;
@@ -49,15 +55,16 @@ export class PlayerCat {
     private events: EventBus,
     x: number,
     y: number,
-    private textureKey = 'cat-player',
+    textureKey = 'cat-player',
   ) {
     this.x = x;
     this.y = y;
-    this.sprite = scene.add
-      .sprite(x, y, textureKey, 'idle0')
-      .setOrigin(CAT_FRAME.originX, CAT_FRAME.originY)
-      .setDepth(10);
-    this.sprite.play(`${textureKey}-idle`);
+    this.rig = new CatRig(scene, level, PLAYER_PALETTE, `${textureKey}-rig`);
+    this.rig.reset(this.rigInput());
+  }
+
+  get sprite() {
+    return this.rig.image;
   }
 
   get height() {
@@ -69,6 +76,7 @@ export class PlayerCat {
   }
 
   get motion(): CatMotion {
+    if (this.climbing) return 'climb';
     if (this.pouncing) return 'pounce';
     if (!this.grounded) return this.vy < -30 ? 'jump' : 'fall';
     if (this.crouching) return Math.abs(this.vx) > 10 ? 'stalk' : 'crouch';
@@ -79,17 +87,21 @@ export class PlayerCat {
 
   /** Is the cat standing on a branch? */
   get onBranch() {
-    return this.grounded && this.level.surfaceTileAt(this.x, this.y) === Tile.OneWay;
+    return this.grounded && this.level.isOneWayAt(this.x, this.y);
   }
 
   teleport(x: number, y: number) {
     this.x = x;
-    this.y = y;
+    const s = this.level.surfaceBetween(x, y - 40, y + 60, true);
+    this.y = s ?? y;
     this.vx = this.vy = 0;
     this.grounded = false;
     this.pouncing = false;
     this.crouching = false;
     this.accumulator = 0;
+    this.climbing = null;
+    this.grounded = true;
+    this.rig.reset(this.rigInput());
     this.syncSprite(0);
   }
 
@@ -122,6 +134,7 @@ export class PlayerCat {
       }
       this.lastDownTap = this.clock;
     }
+    if (c.isDown('up') && !this.climbing) this.tryGrab();
     if (c.justPressed('interact')) this.events.emit('player:interact', { x: this.x, y: this.y });
     this.sprinting = c.isDown('sprint');
   }
@@ -135,6 +148,10 @@ export class PlayerCat {
     this.pounceCooldown = Math.max(0, this.pounceCooldown - h);
     this.dropThrough = Math.max(0, this.dropThrough - h);
 
+    if (this.climbing) {
+      this.climbStep(h, c);
+      return;
+    }
     this.updateCrouch(!this.frozen && c.isDown('down'));
     this.tryJump();
     this.moveHorizontal(h, input);
@@ -273,7 +290,7 @@ export class PlayerCat {
   }
 
   private measureSlope(surfaceY: number, oneWay: boolean) {
-    const probe = 3;
+    const probe = 5;
     const l = this.level.surfaceBetween(this.x - probe, surfaceY - probe - 2, surfaceY + probe + 2, oneWay);
     const r = this.level.surfaceBetween(this.x + probe, surfaceY - probe - 2, surfaceY + probe + 2, oneWay);
     if (l === null || r === null) return 0;
@@ -319,31 +336,101 @@ export class PlayerCat {
     this.y = ny;
   }
 
-  // -------------------------------------------------------------- visuals
+  // ------------------------------------------------------------- climbing
 
-  private syncSprite(dt: number) {
-    const s = this.sprite;
-    s.setPosition(Math.round(this.x), Math.round(this.y));
-    s.setFlipX(this.facing < 0);
+  /** Up next to a climbable trunk (on the ground or mid-leap): cling to its bark. */
+  private tryGrab() {
+    if (this.frozen || this.crouching) return;
+    const t = this.level.climbableAt(this.x, this.y - 6, 4);
+    if (!t || this.y - 10 < t.top) return;
+    // The cat climbs the side of the trunk it is facing.
+    this.climbSide = this.x < t.x - 1 ? 1 : this.x > t.x + 1 ? -1 : this.facing;
+    this.facing = this.climbSide;
+    this.climbing = t;
+    this.x = t.x - this.climbSide * (t.halfW + CAT.climbOffset);
+    this.vx = 0;
+    this.vy = 0;
+    this.grounded = false;
+    this.pouncing = false;
+    this.crouching = false;
+    if (this.y > t.bottom) this.y = t.bottom;
+    this.y -= 2;
+    this.events.emit('player:climb', { x: this.x, y: this.y, active: true });
+  }
 
-    // Pixel art stays upright and unscaled; a hard landing shows a quick crouch instead of squash.
-    s.rotation = 0;
-    s.setScale(1);
-    this.landSquash = Math.max(0, this.landSquash - dt * 5);
+  private climbStep(h: number, c: Controls) {
+    const t = this.climbing!;
+    const up = !this.frozen && c.isDown('up');
+    const down = !this.frozen && c.isDown('down');
+    const target = up && !down ? -CAT.climbSpeed : down && !up ? CAT.climbSpeed * 1.3 : 0;
+    this.vy = approach(this.vy, target, CAT.climbAccel * h);
+    let ny = this.y + this.vy * h;
+    // Stop where the trunk ends in the canopy.
+    const topLimit = t.top + 16;
+    if (ny < topLimit) {
+      ny = topLimit;
+      this.vy = 0;
+    }
+    this.y = ny;
 
-    const motion = this.landSquash > 0.55 && this.grounded && Math.abs(this.vx) < 60 ? 'crouch' : this.motion;
-    const key = `${this.textureKey}-${motion}`;
-    if (s.anims.currentAnim?.key !== key) s.play(key, true);
-    if (motion === 'run' || motion === 'sprint' || motion === 'stalk') {
-      const base = motion === 'sprint' ? CAT.sprintSpeed : motion === 'stalk' ? CAT.stalkSpeed : CAT.runSpeed;
-      s.anims.timeScale = Phaser.Math.Clamp(Math.abs(this.vx) / base, 0.45, 1.6);
-    } else {
-      s.anims.timeScale = 1;
+    const letGo = (vx: number, vy: number) => {
+      this.climbing = null;
+      this.vx = vx;
+      this.vy = vy;
+      this.grounded = false;
+      this.events.emit('player:climb', { x: this.x, y: this.y, active: false });
+    };
+    // Jump: leap off the bark away from the trunk (or up and over if pushing towards it).
+    if (this.jumpBuffer > 0 && !this.frozen) {
+      this.jumpBuffer = 0;
+      const away = -this.climbSide;
+      const push = c.moveX === this.climbSide ? this.climbSide : away;
+      this.facing = push as 1 | -1;
+      letGo(push * CAT.climbLeapX, -CAT.climbLeapY);
+      this.jumpHeld = true;
+      return;
+    }
+    // Walking away from the trunk near the ground just steps off.
+    const ground = this.level.surfaceBetween(this.x, this.y - 2, this.y + 1, false);
+    if (ground !== null && this.vy >= 0 && !up) {
+      this.y = ground;
+      this.climbing = null;
+      this.vy = 0;
+      this.grounded = true;
+      this.events.emit('player:climb', { x: this.x, y: this.y, active: false });
+      return;
+    }
+    if (c.moveX === -this.climbSide && !this.frozen && !up) {
+      this.facing = -this.climbSide as 1 | -1;
+      letGo(-this.climbSide * 60, 0);
     }
   }
 
+  private rigInput() {
+    return {
+      x: this.x,
+      y: this.y,
+      vx: this.vx,
+      vy: this.vy,
+      facing: this.facing,
+      grounded: this.grounded,
+      crouching: this.crouching,
+      pouncing: this.pouncing,
+      climb: this.climbing
+        ? { barkX: this.climbing.x - this.climbSide * this.climbing.halfW, side: this.climbSide }
+        : null,
+    };
+  }
+
+  // -------------------------------------------------------------- visuals
+
+  private syncSprite(dt: number) {
+    this.landSquash = Math.max(0, this.landSquash - dt * 5);
+    this.rig.update(dt, this.rigInput(), this.tint);
+  }
+
   destroy() {
-    this.sprite.destroy();
+    this.rig.destroy();
   }
 }
 

@@ -1,67 +1,38 @@
-// Turns the tile grid into pixel-art terrain in the current season's colours:
-// layered earth, a grassy (or snowy) edge that follows slopes pixel by pixel,
-// cliff shading, hanging roots and leafy branches. Drawn once into canvas
-// "chunks" (strips of the level), so the runtime cost is just a few images.
+// Paints the level's pixel terrain mask as natural pixel-art ground in the
+// current season's colours: a grass (or snow) edge of varying thickness with
+// blades and flowers, wavy dithered soil layers, embedded stones and roots,
+// shaded cliff faces and leafy branches. Drawn once into canvas "chunks".
 import Phaser from 'phaser';
 import { TILE } from '../config';
-import { makeCanvas } from '../art/pixel';
+import { makeCanvas, hexToRgb } from '../art/pixel';
 import { rng } from '../art/rng';
 import type { Palette } from '../scenery/palette';
-import type { Level } from './Level';
-import { Tile, surfaceOffset } from './tiles';
+import { EMPTY, SOLID, type Level } from './Level';
+import { Tile } from './tiles';
 
-const CHUNK_COLS = 32;
+const CHUNK_W = 512;
 
 export class TerrainRenderer {
   private images: Phaser.GameObjects.Image[] = [];
   private keys: string[] = [];
 
   constructor(private scene: Phaser.Scene, private level: Level, private P: Palette) {
-    const { width } = level.data;
     const id = Math.floor(Math.random() * 1e9);
-    for (let c0 = 0; c0 < width; c0 += CHUNK_COLS) {
-      const c1 = Math.min(width, c0 + CHUNK_COLS);
-      const key = `terrain-${id}-${c0}`;
-      scene.textures.addCanvas(key, this.drawChunk(c0, c1));
+    for (let x0 = 0; x0 < level.widthPx; x0 += CHUNK_W) {
+      const w = Math.min(CHUNK_W, level.widthPx - x0);
+      const key = `terrain-${id}-${x0}`;
+      scene.textures.addCanvas(key, this.drawChunk(x0, w));
       this.keys.push(key);
-      this.images.push(scene.add.image(c0 * TILE, 0, key).setOrigin(0, 0).setDepth(5));
+      this.images.push(scene.add.image(x0, 0, key).setOrigin(0, 0).setDepth(5));
     }
   }
 
-  /** Surface y (in pixels) of the top of the solid ground in pixel column x, or null. */
-  private columnSurfaces(x: number): number[] {
-    const col = Math.floor(x / TILE);
-    const lx = x - col * TILE + 0.5;
-    const out: number[] = [];
-    for (let row = 0; row < this.level.data.height; row++) {
-      const t = this.level.tileAt(col, row);
-      if (t === Tile.Empty || t === Tile.OneWay) continue;
-      const above = this.level.tileAt(col, row - 1);
-      const exposed = above === Tile.Empty || above === Tile.OneWay || t !== Tile.Solid;
-      if (!exposed) continue;
-      const off = surfaceOffset(t, lx);
-      if (off !== null) out.push(Math.round(row * TILE + off));
-    }
-    return out;
-  }
-
-  private isEarth(x: number, y: number) {
-    const t = this.level.tileAtPx(x + 0.5, y + 0.5);
-    if (t === Tile.Empty || t === Tile.OneWay) return false;
-    if (t === Tile.Solid) return true;
-    const off = surfaceOffset(t, (x % TILE) + 0.5);
-    return off !== null && y % TILE >= off;
-  }
-
-  private drawChunk(c0: number, c1: number) {
+  private drawChunk(x0: number, w: number) {
     const { P, level } = this;
-    const x0 = c0 * TILE;
-    const w = (c1 - c0) * TILE;
     const h = level.heightPx;
     const { c, g } = makeCanvas(w, h);
     const img = g.createImageData(w, h);
     const d = img.data;
-    const hex = (s: string) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
     const put = (x: number, y: number, col: number[]) => {
       if (x < 0 || x >= w || y < 0 || y >= h) return;
       const i = (y * w + x) * 4;
@@ -70,83 +41,127 @@ export class TerrainRenderer {
       d[i + 2] = col[2];
       d[i + 3] = 255;
     };
-    const dirt = P.dirt.map(hex);
-    const [gLight, gMid, gDark] = (P.snowy ? P.snow : P.grass).map(hex);
-    const leaf = P.leafAccent.map(hex);
-    const stone = P.rock.map(hex);
+    const dirt = P.dirt.map(hexToRgb);
+    const [gLight, gMid, gDark] = (P.snowy ? P.snow : P.grass).map(hexToRgb);
+    const leaf = P.leafAccent.map(hexToRgb);
+    const flowers = P.flowers.map(hexToRgb);
+    const stone = P.rock.map(hexToRgb);
+    const root = hexToRgb(P.trunk[1]);
+    const at = (x: number, y: number) => level.at(x, y);
+    const solid = (x: number, y: number) => at(x, y) === SOLID;
 
-    // Earth, with depth bands (dithered) and stones.
     for (let lx = 0; lx < w; lx++) {
       const x = x0 + lx;
-      const tops = this.columnSurfaces(x);
+      const r = rng(x * 7919 + 17);
+      // Per-column variation of layer boundaries so bands are wavy.
+      const wob = Math.sin(x / 13) * 2 + Math.sin(x / 5.3) * 1;
+      const grassDepth = 3 + Math.round(1 + Math.sin(x / 7.1) * 1.2 + r());
+      let surface = -1;
       for (let y = 0; y < h; y++) {
-        if (!this.isEarth(x, y)) continue;
-        // Depth below the nearest surface above this pixel.
-        let depth = 999;
-        for (const t of tops) if (t <= y) depth = Math.min(depth, y - t);
-        const band = depth < 10 ? 0 : depth < 13 ? ((x + y) % 2 === 0 ? 0 : 1) : depth < 40 ? 1 : depth < 44 ? ((x + y) % 2 === 0 ? 1 : 2) : 2;
-        put(lx, y, dirt[band]);
+        if (!solid(x, y)) {
+          surface = -1;
+          continue;
+        }
+        if (surface < 0) surface = y;
+        const depth = y - surface;
+        let col: number[];
+        if (depth < grassDepth) {
+          col = depth === 0 ? gLight : depth < grassDepth - 1 ? gMid : (x + y) % 2 ? gDark : gMid;
+        } else if (depth < 14 + wob) {
+          col = depth < grassDepth + 2 && (x + y) % 2 === 0 ? gDark : dirt[0];
+        } else if (depth < 17 + wob) {
+          col = (x + y) % 2 ? dirt[0] : dirt[1];
+        } else if (depth < 46 + wob * 2) {
+          col = dirt[1];
+        } else if (depth < 50 + wob * 2) {
+          col = (x + y) % 2 ? dirt[1] : dirt[2];
+        } else {
+          col = dirt[2];
+        }
+        // Shaded cliff faces and undersides.
+        if (depth >= 2 && (!solid(x - 1, y) || !solid(x + 1, y))) col = dirt[2];
+        if (!solid(x, y + 1) && y < h - 1) col = dirt[2];
+        if (!this.inBlock(x, y)) put(lx, y, col);
       }
     }
-    const r = rng(c0 * 7919 + 3);
-    for (let i = 0; i < w * h * 0.004; i++) {
+
+    // Stones, roots, blades, flowers, fallen leaves.
+    const r = rng(x0 * 31 + 5);
+    for (let i = 0; i < w * h * 0.0025; i++) {
       const lx = Math.floor(r() * w);
       const y = Math.floor(r() * h);
-      if (!this.isEarth(x0 + lx, y) || !this.isEarth(x0 + lx + 2, y + 1)) continue;
-      const col = stone[r() < 0.5 ? 1 : 2];
-      put(lx, y, col);
-      put(lx + 1, y, col);
-      if (r() < 0.5) put(lx, y + 1, stone[2]);
-    }
-
-    // Cliff sides: darker edge where earth meets air on the left/right.
-    for (let lx = 0; lx < w; lx++) {
       const x = x0 + lx;
-      for (let y = 0; y < h; y++) {
-        if (!this.isEarth(x, y)) continue;
-        if (!this.isEarth(x - 1, y) || !this.isEarth(x + 1, y)) put(lx, y, dirt[2]);
-        if (!this.isEarth(x, y + 1) && y < h - 1) {
-          put(lx, y, dirt[2]);
-          // Hanging roots.
-          if ((x * 13) % 9 === 0) for (let k = 1; k < 3 + ((x * 7) % 5); k++) put(lx + (k > 3 ? 1 : 0), y + k, dirt[2]);
-        }
+      if (!solid(x, y) || !solid(x + 3, y + 2) || !solid(x, y - 5)) continue;
+      const big = r() < 0.3;
+      const s = big ? stone[1] : stone[2];
+      put(lx, y, s);
+      put(lx + 1, y, s);
+      if (big) {
+        put(lx + 2, y, s);
+        put(lx, y + 1, stone[2]);
+        put(lx + 1, y + 1, stone[2]);
+        put(lx + 2, y + 1, stone[2]);
+        put(lx + 1, y - 1, stone[0]);
       }
     }
-
-    // Grass or snow edge along every exposed surface, following slopes.
     for (let lx = 0; lx < w; lx++) {
       const x = x0 + lx;
-      for (const top of this.columnSurfaces(x)) {
-        put(lx, top, gLight);
-        put(lx, top + 1, gMid);
-        put(lx, top + 2, gMid);
-        put(lx, top + 3, (x % 2 === 0) ? gDark : gMid);
-        put(lx, top + 4, (x % 3 === 0) ? gDark : dirt[0]);
-        const rr = rng(x * 31 + top);
+      const rr = rng(x * 131 + 7);
+      for (let y = 1; y < h; y++) {
+        if (!solid(x, y) || at(x, y - 1) !== EMPTY) continue;
+        // y is a surface pixel.
         if (!P.snowy) {
-          // Blades and the odd flower / fallen leaf.
-          if (rr() < 0.35) put(lx, top - 1, rr() < 0.5 ? gMid : gLight);
-          if (rr() < 0.08) {
-            put(lx, top - 1, gDark);
-            put(lx, top - 2, gMid);
+          if (rr() < 0.45) put(lx, y - 1, rr() < 0.5 ? gMid : gLight);
+          if (rr() < 0.12) {
+            put(lx, y - 1, gDark);
+            put(lx, y - 2, gMid);
+            if (rr() < 0.4) put(lx + (rr() < 0.5 ? 1 : -1), y - 3, gLight);
           }
-          if (P.flowers.length && rr() < 0.025) put(lx, top - 2, hex(P.flowers[Math.floor(rr() * P.flowers.length)]));
-          if (leaf.length && P.season === 'autumn' && rr() < 0.12) put(lx, top + Math.floor(rr() * 3), leaf[Math.floor(rr() * leaf.length)]);
+          if (flowers.length && rr() < 0.02) {
+            put(lx, y - 1, gDark);
+            put(lx, y - 2, flowers[Math.floor(rr() * flowers.length)]);
+          }
+          if (leaf.length && P.season === 'autumn' && rr() < 0.15) put(lx, y + Math.floor(rr() * 3), leaf[Math.floor(rr() * leaf.length)]);
+          // Roots just under the grass.
+          if (rr() < 0.03) {
+            let ry = y + 6;
+            let rx = lx;
+            for (let k = 0; k < 6; k++) {
+              if (!solid(x0 + rx, ry)) break;
+              put(rx, ry, root);
+              ry++;
+              if (rr() < 0.5) rx += rr() < 0.5 ? 1 : -1;
+            }
+          }
         } else {
-          if (rr() < 0.3) put(lx, top - 1, gLight);
-          if (rr() < 0.04) put(lx, top + 1, [255, 255, 255]);
+          if (rr() < 0.35) put(lx, y - 1, gLight);
+          if (rr() < 0.05) put(lx, y + 1, [255, 255, 255]);
+        }
+        // Dangling roots under overhangs and cliff lips.
+        if (!solid(x - 1, y + 4) || !solid(x + 1, y + 4)) {
+          if (rr() < 0.08) for (let k = 4; k < 8; k++) put(lx + (k > 6 ? 1 : 0), y + k, root);
         }
       }
     }
     g.putImageData(img, 0, 0);
 
-    // Branches (one-way tiles), drawn on top with canvas shapes.
-    for (let col = Math.max(0, c0 - 1); col < Math.min(level.data.width, c1 + 1); col++) {
+    // Branches.
+    const c0 = Math.floor(x0 / TILE) - 1;
+    const c1 = Math.ceil((x0 + w) / TILE) + 1;
+    for (let col = Math.max(0, c0); col < Math.min(level.data.width, c1); col++) {
       for (let row = 0; row < level.data.height; row++) {
         if (level.tileAt(col, row) === Tile.OneWay) this.drawBranch(g, col, row, x0);
       }
     }
     return c;
+  }
+
+  /** Pixels covered by a block's own art (log, boulder) are left for the prop to draw. */
+  private inBlock(x: number, y: number) {
+    for (const b of this.level.data.blocks ?? []) {
+      if (x >= b.x + 3 && x < b.x + b.w - 3 && y >= b.y && y < b.y + b.h + 2) return true;
+    }
+    return false;
   }
 
   private drawBranch(g: CanvasRenderingContext2D, col: number, row: number, x0: number) {
@@ -157,10 +172,10 @@ export class TerrainRenderer {
     const rightEnd = this.level.tileAt(col + 1, row) !== Tile.OneWay;
     const r = rng(col * 92821 + row * 13);
     g.fillStyle = P.trunk[0];
-    g.fillRect(x + (leftEnd ? 1 : 0), y, TILE - (leftEnd ? 1 : 0) - (rightEnd ? 1 : 0), 5);
+    g.fillRect(x + (leftEnd ? 1 : 0), y, TILE - (leftEnd ? 1 : 0) - (rightEnd ? 1 : 0), 4);
     g.fillStyle = P.trunk[1];
-    g.fillRect(x, y + 4, TILE, 2);
-    g.fillRect(x + 3 + Math.floor(r() * 8), y + 2, 3, 1);
+    g.fillRect(x, y + 3, TILE, 2);
+    g.fillRect(x + 3 + Math.floor(r() * 8), y + 1, 3, 1);
     if (P.snowy) {
       g.fillStyle = P.snow[0];
       g.fillRect(x, y - 1, TILE, 2);

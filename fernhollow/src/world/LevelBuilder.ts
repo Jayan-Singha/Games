@@ -8,6 +8,7 @@ import type { LevelData, Marker, PropKind } from './LevelData';
 export class LevelBuilder {
   private tiles: Tile[];
   private markers: Marker[] = [];
+  private blocks: { x: number; y: number; w: number; h: number }[] = [];
   /** Next column to lay ground in. */
   private col = 0;
   /** Row whose top edge is the current ground surface. */
@@ -107,10 +108,9 @@ export class LevelBuilder {
     return this;
   }
 
-  /** Solid block (boulder, fallen trunk). Positioned relative to the pen like branch(). */
+  /** Solid block (boulder, fallen trunk) sitting on the ground. Positioned relative to the pen like branch(). */
   block(colOffset: number, rowOffset: number, w: number, h: number) {
-    const row = this.ground + rowOffset;
-    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) this.set(this.col + colOffset + x, row + y, Tile.Solid);
+    this.blocks.push({ x: (this.col + colOffset) * TILE, y: (this.ground + rowOffset) * TILE, w: w * TILE, h: h * TILE });
     return this;
   }
 
@@ -122,8 +122,8 @@ export class LevelBuilder {
     return this;
   }
 
-  prop(prop: PropKind, colOffset = 0, rowOffset = 0) {
-    return this.mark((x, y) => ({ kind: 'prop', x, y, prop }), colOffset, rowOffset);
+  prop(prop: PropKind, colOffset = 0, rowOffset = 0, size?: number) {
+    return this.mark((x, y) => ({ kind: 'prop', x, y, prop, size }), colOffset, rowOffset);
   }
 
   addMarker(marker: Marker) {
@@ -147,6 +147,7 @@ export class LevelBuilder {
       tiles: this.tiles,
       playerStart: this.start,
       markers: this.markers,
+      blocks: this.blocks,
       biome: 'forest',
     };
   }

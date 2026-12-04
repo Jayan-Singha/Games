@@ -42,7 +42,8 @@ src/
   main.ts                 Phaser game setup and scene list
   config.ts               ALL tuning numbers (speeds, jump, camera...)
   scenes/                 Boot (makes art) -> Menu -> Play (+ Hud, Pause)
-  entities/PlayerCat.ts   Cat movement and custom tile physics
+  entities/PlayerCat.ts   Cat movement, climbing and custom pixel physics
+  entities/CatRig.ts      Procedural cat body: IK legs that plant paws on the ground or bark, springy tail
   input/Controls.ts       Keyboard + gamepad -> actions ("jump", "sprint")
   core/
     events.ts             Typed event bus ("player:pounce", "territory:enter"...)
@@ -50,11 +51,12 @@ src/
     GameState.ts          Save data (profile, checkpoints, hunting, clan)
     CameraRig.ts          Look-ahead side-scroller camera
   world/
-    tiles.ts              Tile types and slope shapes
-    Level.ts              Collision queries on a level
+    tiles.ts              Tile types used by the level plan
+    trees.ts              Tree sizes and their climbable trunks
+    Level.ts              Turns the tile plan into an uneven per-pixel terrain mask; collision queries
     LevelBuilder.ts       Short "pen" API for drawing levels
     levels/forestTest.ts  The test level
-    TerrainRenderer.ts    Paints terrain into canvas chunks
+    TerrainRenderer.ts    Paints the natural pixel terrain into canvas chunks
     Backdrop.ts Props.ts  Parallax background and decorations (seasonal)
   ui/Menu.ts              Menus and the controls panel
   art/                    Pixelizer, cat sprite sheet

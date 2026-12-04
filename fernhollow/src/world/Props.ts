@@ -7,6 +7,7 @@ import type { Palette } from '../scenery/palette';
 import * as p from '../scenery/paint';
 import type { PropKind } from './LevelData';
 import type { Level } from './Level';
+import { DEFAULT_TREE_SIZE, isTree } from './trees';
 
 interface PropArt {
   w: number;
@@ -19,7 +20,10 @@ interface PropArt {
 }
 
 const ART: Record<PropKind, PropArt> = {
-  tree: { w: 200, h: 230, ax: 100, ay: 226, depth: 3, draw: (g, P, s) => void p.oak(g, 100, 226, 210, s, P) },
+  // Trees are sized per marker; see treeArt().
+  tree: { w: 0, h: 0, ax: 0, ay: 0, depth: 3, draw: () => {} },
+  pine: { w: 0, h: 0, ax: 0, ay: 0, depth: 3, draw: () => {} },
+  birch: { w: 0, h: 0, ax: 0, ay: 0, depth: 3, draw: () => {} },
   fern: { w: 40, h: 30, ax: 20, ay: 28, depth: 12, draw: (g, P) => p.fern(g, 20, 28, 16, P) },
   bush: { w: 50, h: 34, ax: 25, ay: 31, depth: 6, draw: (g, P, s) => p.bush(g, 25, 31, 34, s, P) },
   rock: { w: 34, h: 20, ax: 17, ay: 19, depth: 6, draw: (g, P) => p.rock(g, 17, 19, 26, 13, P) },
@@ -52,6 +56,19 @@ const ART: Record<PropKind, PropArt> = {
   boulder: { w: TILE * 2 + 4, h: TILE + 6, ax: TILE + 2, ay: 5, depth: 6, draw: (g, P) => p.rock(g, TILE + 2, TILE + 6, TILE * 2 + 4, TILE + 4, P) },
 };
 
+function treeArt(kind: 'tree' | 'pine' | 'birch', size: number): PropArt {
+  const w = Math.ceil(size * (kind === 'tree' ? 1.05 : kind === 'pine' ? 0.6 : 0.7));
+  const h = Math.ceil(size + 8);
+  const ax = Math.round(w / 2);
+  const ay = h - 4;
+  const draw = (g: CanvasRenderingContext2D, P: Palette, seed: number) => {
+    if (kind === 'tree') p.oak(g, ax, ay, size, seed, P);
+    else if (kind === 'pine') p.pine(g, ax, ay, size, seed, P, 6);
+    else p.birch(g, ax, ay, size, seed, P);
+  };
+  return { w, h, ax, ay, depth: 3, draw };
+}
+
 export class Props {
   private images: Phaser.GameObjects.Image[] = [];
   private keys: string[] = [];
@@ -59,7 +76,8 @@ export class Props {
   constructor(private scene: Phaser.Scene, level: Level, P: Palette) {
     const id = Math.floor(Math.random() * 1e9);
     level.markers('prop').forEach((m, i) => {
-      const art = ART[m.prop];
+      const size = m.size ?? (isTree(m.prop) ? DEFAULT_TREE_SIZE[m.prop] : 0);
+      const art = isTree(m.prop) ? treeArt(m.prop, size) : ART[m.prop];
       const { c, g } = makeCanvas(art.w, art.h);
       art.draw(g, P, 11 + i * 7);
       pixelize(c, { keep: [...P.flowers, P.mushroom, '#ffffff', '#f7e27a', '#e8dcc0', '#b48a5a', '#8c6640', '#c0394a'] });
@@ -68,7 +86,8 @@ export class Props {
       this.keys.push(key);
       // Snap to the ground under the marker so props never float after level edits.
       const covers = m.prop === 'log' || m.prop === 'boulder';
-      const y = covers ? m.y : (level.surfaceBetween(m.x, m.y - TILE * 2, m.y + TILE * 3, true) ?? m.y);
+      const y = covers ? m.y : (level.surfaceBetween(m.x, m.y - TILE * 2, m.y + TILE * 3, false) ?? m.y);
+
       this.images.push(
         scene.add.image(Math.round(m.x), Math.round(y), key).setOrigin(art.ax / art.w, art.ay / art.h).setDepth(art.depth),
       );

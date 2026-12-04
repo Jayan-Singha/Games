@@ -42,7 +42,7 @@ export class HudScene extends Phaser.Scene {
       .setAlpha(0.8);
 
     const hint = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT - 12, 'Arrows move   Shift sprint   Space jump   Down stalk   Down+Space pounce', {
+      .text(GAME_WIDTH / 2, GAME_HEIGHT - 12, 'Arrows move   Shift sprint   Space jump   Down stalk   Down+Space pounce   Up climb', {
         fontFamily: FONT,
         fontSize: '10px',
         color: COLORS.ui,
