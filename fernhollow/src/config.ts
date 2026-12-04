@@ -1,11 +1,12 @@
 // Global tuning values. Everything that changes how the game *feels* lives here,
 // so balancing never means hunting through gameplay code.
 
-export const GAME_WIDTH = 1280;
-export const GAME_HEIGHT = 720;
+// The game renders at a small pixel-art resolution and is scaled up with crisp pixels.
+export const GAME_WIDTH = 640;
+export const GAME_HEIGHT = 360;
 
 /** Size of one terrain tile in pixels. */
-export const TILE = 32;
+export const TILE = 16;
 
 /** Physics runs in small fixed steps so fast movement never tunnels through terrain. */
 export const PHYSICS_STEP = 1 / 240;
@@ -14,37 +15,35 @@ export const MAX_FRAME_DT = 1 / 20;
 
 export const CAT = {
   /** Half the hitbox width. */
-  halfWidth: 16,
-  heightStanding: 32,
-  heightCrouched: 22,
-  /** Drawing scale of the cat sprite (the hitbox above is what physics uses). */
-  spriteScale: 1.2,
+  halfWidth: 8,
+  heightStanding: 16,
+  heightCrouched: 11,
 
-  runSpeed: 360,
-  sprintSpeed: 640,
-  stalkSpeed: 130,
+  runSpeed: 180,
+  sprintSpeed: 320,
+  stalkSpeed: 65,
   /** Absolute cap, reachable only by running downhill. */
-  maxSpeed: 900,
+  maxSpeed: 450,
 
-  groundAccel: 1500,
-  sprintAccel: 1100,
+  groundAccel: 750,
+  sprintAccel: 550,
   /** Deceleration with no input. */
-  groundFriction: 1900,
+  groundFriction: 950,
   /** Deceleration when pushing against your own motion (a skid). */
-  turnDecel: 3600,
-  airAccel: 1100,
-  airDrag: 120,
+  turnDecel: 1800,
+  airAccel: 550,
+  airDrag: 60,
 
-  gravity: 2200,
-  maxFallSpeed: 1150,
-  jumpVelocity: 780,
+  gravity: 1100,
+  maxFallSpeed: 575,
+  jumpVelocity: 390,
   /** Upward speed is multiplied by this when jump is released early (short hops). */
   jumpCutFactor: 0.45,
   /** Running fast adds a little extra jump height. */
   jumpSpeedBonus: 0.12,
 
-  pounceVelocityX: 720,
-  pounceVelocityY: 520,
+  pounceVelocityX: 360,
+  pounceVelocityY: 260,
   pounceCooldown: 0.35,
 
   /** Grace time to still jump after running off a ledge. */
@@ -57,21 +56,21 @@ export const CAT = {
   /** How strongly slopes speed you up (downhill) or slow you (uphill). */
   slopeFactor: 0.38,
   /** Highest bump the cat walks up without jumping (covers 45° slopes). */
-  stepUp: 21,
+  stepUp: 11,
 };
 
 export const CAMERA = {
   /** How far ahead of the cat the camera looks, per unit of speed. */
   lookAheadPerSpeed: 0.38,
-  lookAheadMax: 240,
+  lookAheadMax: 120,
   /** Higher = snappier. Exponential smoothing rates per second. */
   followRateX: 7,
   followRateY: 4,
   lookAheadRate: 2.2,
   /** Cat sits this far below screen centre so you see more sky and branches. */
-  offsetY: -140,
+  offsetY: -50,
   /** In the air the camera only follows vertically once the cat leaves this band. */
-  airDeadzoneY: 90,
+  airDeadzoneY: 45,
 };
 
 export const COLORS = {
@@ -81,4 +80,5 @@ export const COLORS = {
   uiDark: '#0b1410',
 };
 
-export const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+/** Pixel font bundled with the game (Pixelify Sans, SIL Open Font License). */
+export const FONT = '"Pixelify Sans", monospace';

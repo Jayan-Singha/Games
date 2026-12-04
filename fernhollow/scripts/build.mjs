@@ -24,6 +24,8 @@ const options = {
   minify: !serve,
   sourcemap: serve ? 'inline' : false,
   define: { 'process.env.NODE_ENV': serve ? '"development"' : '"production"' },
+  // Fonts are embedded so the game works offline and from file://.
+  loader: { '.woff2': 'dataurl' },
   logLevel: 'info',
 };
 

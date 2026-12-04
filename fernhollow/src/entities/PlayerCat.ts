@@ -70,11 +70,11 @@ export class PlayerCat {
 
   get motion(): CatMotion {
     if (this.pouncing) return 'pounce';
-    if (!this.grounded) return this.vy < -60 ? 'jump' : 'fall';
+    if (!this.grounded) return this.vy < -30 ? 'jump' : 'fall';
     if (this.crouching) return Math.abs(this.vx) > 10 ? 'stalk' : 'crouch';
     if (this.skidding) return 'skid';
-    if (Math.abs(this.vx) < 12) return 'idle';
-    return Math.abs(this.vx) > CAT.runSpeed + 40 ? 'sprint' : 'run';
+    if (Math.abs(this.vx) < 6) return 'idle';
+    return Math.abs(this.vx) > CAT.runSpeed + 20 ? 'sprint' : 'run';
   }
 
   /** Is the cat standing on a branch? */
@@ -141,7 +141,7 @@ export class PlayerCat {
     if (this.grounded) this.stickToGround(h);
     else this.fall(h);
 
-    if (this.y > this.level.heightPx + 400 && !this.frozen) this.events.emit('player:respawn', { x: this.x, y: this.y });
+    if (this.y > this.level.heightPx + 200 && !this.frozen) this.events.emit('player:respawn', { x: this.x, y: this.y });
   }
 
   private updateCrouch(wantsDown: boolean) {
@@ -184,7 +184,7 @@ export class PlayerCat {
       if (this.slope !== 0 && !this.crouching) {
         vx += CAT.gravity * CAT.slopeFactor * Math.sin(Math.atan(this.slope)) * h;
       }
-      if (input !== 0 && dir === -input && Math.abs(vx) > 40) {
+      if (input !== 0 && dir === -input && Math.abs(vx) > 20) {
         vx += input * CAT.turnDecel * h;
         this.skidding = true;
       } else if (input !== 0) {
@@ -230,27 +230,27 @@ export class PlayerCat {
   /** Is there a wall at world x between the cat's knees and head? */
   private wallAt(x: number) {
     // On the ground, low bumps (slopes) are climbable, so start checking above step height.
-    const bottom = this.y - (this.grounded ? CAT.stepUp : 6);
+    const bottom = this.y - (this.grounded ? CAT.stepUp : 3);
     const top = this.y - this.height + 2;
     if (bottom <= top) return this.level.isWallAt(x, top);
-    for (let y = bottom; y > top; y -= 8) if (this.level.isWallAt(x, y)) return true;
+    for (let y = bottom; y > top; y -= 4) if (this.level.isWallAt(x, y)) return true;
     return this.level.isWallAt(x, top);
   }
 
   private ceilingAt(headY: number) {
     return (
-      this.level.isWallAt(this.x - CAT.halfWidth + 4, headY) || this.level.isWallAt(this.x + CAT.halfWidth - 4, headY)
+      this.level.isWallAt(this.x - CAT.halfWidth + 2, headY) || this.level.isWallAt(this.x + CAT.halfWidth - 2, headY)
     );
   }
 
   private stickToGround(h: number) {
     const oneWay = this.dropThrough <= 0;
-    const stepDown = Math.abs(this.vx) * h * 1.6 + 4;
+    const stepDown = Math.abs(this.vx) * h * 1.6 + 2;
     let s = this.level.surfaceBetween(this.x, this.y - CAT.stepUp, this.y + stepDown, oneWay);
     if (s === null) {
       // Centre is over a drop; stay up if either edge of the paws still has footing.
-      for (const dx of [-(CAT.halfWidth - 5), CAT.halfWidth - 5]) {
-        const edge = this.level.surfaceBetween(this.x + dx, this.y - 2, this.y + 2, oneWay);
+      for (const dx of [-(CAT.halfWidth - 3), CAT.halfWidth - 3]) {
+        const edge = this.level.surfaceBetween(this.x + dx, this.y - 1, this.y + 1, oneWay);
         if (edge !== null) s = edge;
       }
       if (s !== null) {
@@ -264,7 +264,7 @@ export class PlayerCat {
       this.grounded = false;
       this.coyote = CAT.coyoteTime;
       this.vy = Math.max(this.vx * this.slope, -CAT.maxSpeed);
-      if (this.vy > 0) this.vy = Math.min(this.vy, 120);
+      if (this.vy > 0) this.vy = Math.min(this.vy, 60);
       return;
     }
     this.y = s;
@@ -273,7 +273,7 @@ export class PlayerCat {
   }
 
   private measureSlope(surfaceY: number, oneWay: boolean) {
-    const probe = 6;
+    const probe = 3;
     const l = this.level.surfaceBetween(this.x - probe, surfaceY - probe - 2, surfaceY + probe + 2, oneWay);
     const r = this.level.surfaceBetween(this.x + probe, surfaceY - probe - 2, surfaceY + probe + 2, oneWay);
     if (l === null || r === null) return 0;
@@ -291,11 +291,11 @@ export class PlayerCat {
         if (s !== null && (land === null || s < land)) land = s;
       };
       // Solid ground and slopes, allowing a small "lip" so you don't clip ledge corners.
-      consider(this.level.surfaceBetween(this.x, this.y - 6, ny, false));
+      consider(this.level.surfaceBetween(this.x, this.y - 3, ny, false));
       // Branches only count if we were above them.
       if (oneWay) consider(this.level.surfaceBetween(this.x, this.y, ny, true));
       if (land === null) {
-        for (const dx of [-(CAT.halfWidth - 5), CAT.halfWidth - 5]) {
+        for (const dx of [-(CAT.halfWidth - 3), CAT.halfWidth - 3]) {
           consider(this.level.surfaceBetween(this.x + dx, this.y, ny, oneWay));
         }
       }
@@ -305,7 +305,7 @@ export class PlayerCat {
         this.vy = 0;
         this.grounded = true;
         this.pouncing = false;
-        this.landSquash = Math.min(1, impact / 900);
+        this.landSquash = Math.min(1, impact / 450);
         this.slope = this.measureSlope(land, oneWay);
         this.events.emit('player:land', { x: this.x, y: this.y, impact });
         return;
@@ -323,17 +323,15 @@ export class PlayerCat {
 
   private syncSprite(dt: number) {
     const s = this.sprite;
-    s.setPosition(this.x, this.y + 1);
+    s.setPosition(Math.round(this.x), Math.round(this.y));
     s.setFlipX(this.facing < 0);
 
-    const target = this.grounded ? Math.atan(this.slope) * 0.85 : this.pouncing ? -0.12 * this.facing : 0;
-    s.rotation = Phaser.Math.Linear(s.rotation, target, Math.min(1, dt * 14));
-
+    // Pixel art stays upright and unscaled; a hard landing shows a quick crouch instead of squash.
+    s.rotation = 0;
+    s.setScale(1);
     this.landSquash = Math.max(0, this.landSquash - dt * 5);
-    const sq = this.landSquash * 0.22;
-    s.setScale(CAT.spriteScale * (1 + sq), CAT.spriteScale * (1 - sq));
 
-    const motion = this.motion;
+    const motion = this.landSquash > 0.55 && this.grounded && Math.abs(this.vx) < 60 ? 'crouch' : this.motion;
     const key = `${this.textureKey}-${motion}`;
     if (s.anims.currentAnim?.key !== key) s.play(key, true);
     if (motion === 'run' || motion === 'sprint' || motion === 'stalk') {

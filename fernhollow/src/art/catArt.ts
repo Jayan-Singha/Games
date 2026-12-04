@@ -1,6 +1,7 @@
 // Procedurally drawn cat sprite sheet. No image files needed, and any coat
 // colours can be generated, so clanmates and rivals can reuse it later.
 import Phaser from 'phaser';
+import { makeCanvas, pixelize } from './pixel';
 
 export interface CatPalette {
   base: string;
@@ -20,7 +21,10 @@ export const PLAYER_PALETTE: CatPalette = {
   nose: '#d39a90',
 };
 
-export const CAT_FRAME = { w: 84, h: 58, originX: 40 / 84, originY: 50 / 58 };
+/** The cat is drawn at half its vector size, then pixelized with a 1px outline. */
+const ART_SCALE = 0.5;
+export const CAT_FRAME = { w: 44, h: 31, originX: 21 / 44, originY: 26 / 31 };
+const OUTLINE = '#221d19';
 const FEET_Y = 50;
 const CX = 40;
 
@@ -220,16 +224,120 @@ function drawCat(g: CanvasRenderingContext2D, ox: number, pose: Pose, pal: CatPa
   g.restore();
 }
 
+/** A cat sitting upright, facing right (title screen, camp scenes later). */
+function drawSittingCat(g: CanvasRenderingContext2D, pal: CatPalette, tail: number, blink: boolean) {
+  const fx = CX;
+  const fy = FEET_Y;
+  // Tail curling along the ground; tail > 0 lifts the tip.
+  g.strokeStyle = pal.dark;
+  g.lineCap = 'round';
+  g.lineWidth = 5.5;
+  g.beginPath();
+  g.moveTo(fx - 14, fy - 4);
+  g.quadraticCurveTo(fx - 26, fy - 1, fx - 30, fy - 6 - tail * 10);
+  g.stroke();
+  g.strokeStyle = pal.base;
+  g.lineWidth = 3.5;
+  g.stroke();
+  // Haunch and body.
+  g.fillStyle = pal.base;
+  g.beginPath();
+  g.ellipse(fx - 6, fy - 11, 13, 11, 0, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.ellipse(fx + 3, fy - 20, 9, 15, 0.15, 0, Math.PI * 2);
+  g.fill();
+  // Stripes on the haunch.
+  g.strokeStyle = pal.stripe;
+  g.lineWidth = 2.2;
+  for (let i = 0; i < 3; i++) {
+    g.beginPath();
+    g.moveTo(fx - 14 + i * 6, fy - 19);
+    g.quadraticCurveTo(fx - 11 + i * 6, fy - 14, fx - 13 + i * 6, fy - 9);
+    g.stroke();
+  }
+  // Chest.
+  g.fillStyle = pal.light;
+  g.beginPath();
+  g.ellipse(fx + 8, fy - 20, 5, 10, 0.1, 0, Math.PI * 2);
+  g.fill();
+  // Front legs and paws.
+  g.strokeStyle = pal.base;
+  g.lineWidth = 6;
+  for (const dx of [2, 9]) {
+    g.beginPath();
+    g.moveTo(fx + dx, fy - 16);
+    g.lineTo(fx + dx, fy - 2);
+    g.stroke();
+  }
+  g.fillStyle = pal.light;
+  for (const dx of [3, 10]) {
+    g.beginPath();
+    g.ellipse(fx + dx, fy - 1, 4, 2.4, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Head.
+  const hx = fx + 7;
+  const hy = fy - 33;
+  g.fillStyle = pal.dark;
+  for (const [ex, lean] of [[-5, -1], [3, 1]] as const) {
+    g.beginPath();
+    g.moveTo(hx + ex - 3, hy - 5);
+    g.lineTo(hx + ex + lean, hy - 15);
+    g.lineTo(hx + ex + 4, hy - 5);
+    g.closePath();
+    g.fill();
+  }
+  g.fillStyle = pal.base;
+  g.beginPath();
+  g.ellipse(hx, hy, 9, 8, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = pal.light;
+  g.beginPath();
+  g.ellipse(hx + 6, hy + 3, 4.6, 3.4, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = pal.nose;
+  g.beginPath();
+  g.ellipse(hx + 10, hy + 1.5, 1.6, 1.2, 0, 0, Math.PI * 2);
+  g.fill();
+  if (blink) {
+    g.fillStyle = '#10140c';
+    g.fillRect(hx + 1.5, hy - 1.5, 5, 1.5);
+  } else {
+    g.fillStyle = pal.eye;
+    g.beginPath();
+    g.ellipse(hx + 4, hy - 1.5, 2.4, 2.2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#10140c';
+    g.fillRect(hx + 4.2, hy - 3.2, 1.4, 3.4);
+  }
+  g.strokeStyle = pal.stripe;
+  g.lineWidth = 1.8;
+  g.beginPath();
+  g.moveTo(hx - 3, hy - 7);
+  g.lineTo(hx - 1, hy - 3);
+  g.stroke();
+}
+
+export const SIT_FRAMES = ['sit0', 'sit1', 'sit2', 'sitBlink'];
+const SIT_POSES: Record<string, [number, boolean]> = { sit0: [0, false], sit1: [0.5, false], sit2: [1, false], sitBlink: [0, true] };
+
 /** Builds a sprite sheet texture `key` with one frame per pose name. */
 export function createCatTexture(scene: Phaser.Scene, key: string, pal: CatPalette) {
   if (scene.textures.exists(key)) return;
-  const canvas = document.createElement('canvas');
-  canvas.width = CAT_FRAME.w * CAT_FRAMES.length;
-  canvas.height = CAT_FRAME.h;
-  const g = canvas.getContext('2d')!;
-  CAT_FRAMES.forEach((name, i) => drawCat(g, i * CAT_FRAME.w, POSES[name], pal));
-  const tex = scene.textures.addCanvas(key, canvas)!;
-  CAT_FRAMES.forEach((name, i) => tex.add(name, 0, i * CAT_FRAME.w, 0, CAT_FRAME.w, CAT_FRAME.h));
+  const all = [...CAT_FRAMES, ...SIT_FRAMES];
+  const { c: sheetCanvas, g: sg } = makeCanvas(CAT_FRAME.w * all.length, CAT_FRAME.h);
+  all.forEach((name, i) => {
+    const { c, g } = makeCanvas(CAT_FRAME.w, CAT_FRAME.h);
+    g.translate(1, 1);
+    g.scale(ART_SCALE, ART_SCALE);
+    if (POSES[name]) drawCat(g, 0, POSES[name], pal);
+    else drawSittingCat(g, pal, ...SIT_POSES[name]);
+    pixelize(c, { outline: OUTLINE, alphaCut: 120, keep: [pal.eye, pal.nose, pal.light, pal.base, pal.dark, pal.stripe, '#10140c'] });
+    sg.drawImage(c, i * CAT_FRAME.w, 0);
+  });
+  const tex = scene.textures.addCanvas(key, sheetCanvas)!;
+  all.forEach((name, i) => tex.add(name, 0, i * CAT_FRAME.w, 0, CAT_FRAME.w, CAT_FRAME.h));
 }
 
 /** Registers the animations for a cat texture. */
@@ -244,5 +352,6 @@ export function createCatAnimations(scene: Phaser.Scene, key: string) {
   add('run', frames('run', 6), 14);
   add('sprint', frames('sprint', 6), 18);
   add('stalk', frames('stalk', 4), 6);
+  add('sit', [0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 3, 0].map((i) => ({ key, frame: SIT_FRAMES[i] })), 3);
   for (const single of ['jump', 'apex', 'fall', 'pounce', 'crouch', 'skid']) add(single, [{ key, frame: single }], 1, 0);
 }

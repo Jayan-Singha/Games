@@ -19,8 +19,8 @@ export class Menu {
     x: number,
     y: number,
     private items: MenuItem[],
-    spacing = 54,
-    size = 34,
+    spacing = 24,
+    size = 16,
   ) {
     items.forEach((item, i) => {
       const t = scene.add
@@ -30,7 +30,7 @@ export class Menu {
           fontStyle: 'bold',
           color: item.disabled ? '#6e7a68' : COLORS.ui,
           stroke: COLORS.uiDark,
-          strokeThickness: 6,
+          strokeThickness: 4,
         })
         .setOrigin(0.5)
         .setScrollFactor(0)
@@ -43,7 +43,7 @@ export class Menu {
       this.texts.push(t);
     });
     this.marker = scene.add
-      .text(0, 0, '❯', { fontFamily: FONT, fontSize: `${size}px`, color: COLORS.uiAccent, stroke: COLORS.uiDark, strokeThickness: 6 })
+      .text(0, 0, '>', { fontFamily: FONT, fontSize: `${size}px`, color: COLORS.uiAccent, stroke: COLORS.uiDark, strokeThickness: 4 })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(1001);
@@ -55,10 +55,10 @@ export class Menu {
     this.texts.forEach((t, k) => {
       if (this.items[k].disabled) return;
       t.setColor(k === i ? COLORS.uiAccent : COLORS.ui);
-      t.setScale(k === i ? 1.08 : 1);
+      
     });
     const t = this.texts[i];
-    this.marker.setPosition(t.x - t.width / 2 - 34, t.y);
+    this.marker.setPosition(Math.round(t.x - t.width / 2 - 14), t.y);
   }
 
   private move(dir: number) {
@@ -92,36 +92,35 @@ export class Menu {
 }
 
 export const CONTROLS_HELP = [
-  ['Move', '← →  or  A D  /  left stick'],
-  ['Sprint', 'Shift  or  X  /  X button, RB'],
-  ['Jump', 'Space  or  Z  /  A button (hold for higher)'],
-  ['Crouch / stalk', '↓  or  S'],
+  ['Move', 'Arrows / A D  -  left stick'],
+  ['Sprint', 'Shift or X  -  X button, RB'],
+  ['Jump', 'Space or Z  -  A (hold = higher)'],
+  ['Crouch / stalk', 'Down or S'],
   ['Pounce', 'Crouch, then Jump'],
-  ['Drop off a branch', 'Tap ↓ twice'],
-  ['Interact', 'E  /  Y button (for later)'],
-  ['Pause', 'Esc  or  P  /  Start'],
-  ['Fullscreen', 'F11'],
-  ['Debug view', 'F3'],
+  ['Drop off a branch', 'Tap Down twice'],
+  ['Interact', 'E  -  Y button (for later)'],
+  ['Pause', 'Esc or P  -  Start'],
+  ['Fullscreen / debug', 'F11 / F3'],
 ];
 
 /** A panel listing the controls. Returns the objects so callers can destroy them. */
 export function showControlsPanel(scene: Phaser.Scene, cx: number, cy: number) {
-  const w = 760;
-  const h = 70 + CONTROLS_HELP.length * 38;
+  const w = 380;
+  const h = 44 + CONTROLS_HELP.length * 18;
   const objs: Phaser.GameObjects.GameObject[] = [];
   objs.push(
-    scene.add.rectangle(cx, cy, w, h, 0x0b1410, 0.88).setStrokeStyle(3, 0xe8b45a, 0.8).setScrollFactor(0).setDepth(1000),
+    scene.add.rectangle(cx, cy, w, h, 0x0b1410, 0.88).setStrokeStyle(2, 0xe8b45a, 0.8).setScrollFactor(0).setDepth(1000),
     scene.add
-      .text(cx, cy - h / 2 + 30, 'Controls', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: COLORS.uiAccent })
+      .text(cx, cy - h / 2 + 16, 'Controls', { fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: COLORS.uiAccent })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(1001),
   );
   CONTROLS_HELP.forEach(([what, keys], i) => {
-    const y = cy - h / 2 + 76 + i * 38;
+    const y = Math.round(cy - h / 2 + 40 + i * 18);
     objs.push(
-      scene.add.text(cx - w / 2 + 40, y, what, { fontFamily: FONT, fontSize: '21px', color: COLORS.ui }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(1001),
-      scene.add.text(cx - w / 2 + 270, y, keys, { fontFamily: FONT, fontSize: '21px', color: COLORS.uiSoft }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(1001),
+      scene.add.text(cx - w / 2 + 18, y, what, { fontFamily: FONT, fontSize: '11px', color: COLORS.ui }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(1001),
+      scene.add.text(cx - w / 2 + 140, y, keys, { fontFamily: FONT, fontSize: '11px', color: COLORS.uiSoft }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(1001),
     );
   });
   return objs;

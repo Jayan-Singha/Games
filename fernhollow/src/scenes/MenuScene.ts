@@ -1,23 +1,35 @@
-// Title screen.
+// Title screen: a living pixel forest scene that changes with the real season
+// and time of day (and can be browsed with Q/E, R and T).
 import Phaser from 'phaser';
-import { COLORS, FONT, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { CAT_FRAME } from '../art/catArt';
+import { FONT, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { Controls } from '../input/Controls';
-import { Parallax } from '../world/Parallax';
-import { Ambience } from '../world/Ambience';
 import { Menu, showControlsPanel } from '../ui/Menu';
-import { gameState } from '../core/GameState';
-import { clanById } from '../data/clans';
+import { SceneryView } from '../scenery/SceneryView';
+import {
+  SCENERIES, SCENERY_NAMES, SEASONS, TIMES, currentSeason, currentTime,
+  type SceneryId, type SceneryState, type Season, type TimeOfDay,
+} from '../scenery/types';
 
 const IS_DESKTOP = typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent);
 
+function initialScenery(): SceneryState {
+  const q = new URLSearchParams(location.search);
+  const pick = <T extends string>(list: readonly T[], v: string | null, fallback: T) => (v && list.includes(v as T) ? (v as T) : fallback);
+  return {
+    scene: pick(SCENERIES, q.get('scene'), SCENERIES[Math.floor(Math.random() * SCENERIES.length)]),
+    season: pick(SEASONS, q.get('season'), currentSeason()),
+    time: pick(TIMES, q.get('time'), currentTime()),
+  };
+}
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
 export class MenuScene extends Phaser.Scene {
   private controls!: Controls;
-  private parallax!: Parallax;
-  private ambience!: Ambience;
+  private view!: SceneryView;
   private menu!: Menu;
   private panel: Phaser.GameObjects.GameObject[] | null = null;
-  private scroll = 0;
+  private info!: Phaser.GameObjects.Text;
 
   constructor() {
     super('Menu');
@@ -25,41 +37,30 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     this.controls = new Controls(this);
-    this.parallax = new Parallax(this, 0);
-    this.ambience = new Ambience(this);
-    this.scroll = 0;
+    this.panel = null;
+    const state = (this.registry.get('scenery') as SceneryState | undefined) ?? initialScenery();
+    this.registry.set('scenery', state);
+    this.view = new SceneryView(this, state, true);
 
-    // Ground strip with the cat trotting along.
-    const ground = this.add.graphics().setDepth(5);
-    ground.fillStyle(0x5e412a).fillRect(0, GAME_HEIGHT - 90, GAME_WIDTH, 90);
-    ground.fillStyle(0x4c7b33).fillRect(0, GAME_HEIGHT - 94, GAME_WIDTH, 12);
-    ground.fillStyle(0x78a94a).fillRect(0, GAME_HEIGHT - 96, GAME_WIDTH, 4);
-    this.add
-      .sprite(GAME_WIDTH * 0.5, GAME_HEIGHT - 94, 'cat-player', 'run0')
-      .setOrigin(CAT_FRAME.originX, CAT_FRAME.originY)
-      .setScale(1.6)
-      .setDepth(6)
-      .play('cat-player-run');
-
-    this.add
-      .text(GAME_WIDTH / 2, 150, 'Fernhollow', {
+    const title = this.add
+      .text(GAME_WIDTH / 2, 44, 'Fernhollow', {
         fontFamily: FONT,
-        fontSize: '96px',
+        fontSize: '48px',
         fontStyle: 'bold',
-        color: COLORS.ui,
-        stroke: COLORS.uiDark,
-        strokeThickness: 12,
+        color: '#f6ecd2',
+        stroke: '#1d2418',
+        strokeThickness: 6,
       })
       .setOrigin(0.5)
       .setDepth(1000);
-    const clan = clanById(gameState.data.profile.clanId);
+    title.setShadow(0, 3, '#1d2418', 0, true, true);
     this.add
-      .text(GAME_WIDTH / 2, 222, `A cat of ${clan?.name ?? 'the woods'}. Run, hunt, belong.`, {
+      .text(GAME_WIDTH / 2, 80, 'a tale of the forest clans', {
         fontFamily: FONT,
-        fontSize: '26px',
-        color: COLORS.ui,
-        stroke: COLORS.uiDark,
-        strokeThickness: 6,
+        fontSize: '13px',
+        color: '#f6ecd2',
+        stroke: '#1d2418',
+        strokeThickness: 3,
       })
       .setOrigin(0.5)
       .setDepth(1000);
@@ -69,17 +70,47 @@ export class MenuScene extends Phaser.Scene {
       { label: 'Controls', action: () => this.toggleControls() },
     ];
     if (IS_DESKTOP) items.push({ label: 'Quit', action: () => window.close() });
-    this.menu = new Menu(this, GAME_WIDTH / 2, 330, items);
+    this.menu = new Menu(this, GAME_WIDTH / 2, 124, items);
 
-    this.add
-      .text(GAME_WIDTH - 16, GAME_HEIGHT - 14, 'foundation build v0.1', { fontFamily: FONT, fontSize: '16px', color: COLORS.uiSoft })
-      .setOrigin(1, 1)
-      .setDepth(1000);
+    const small = { fontFamily: FONT, fontSize: '10px', color: '#f6ecd2', stroke: '#1d2418', strokeThickness: 3 };
+    this.info = this.add.text(6, GAME_HEIGHT - 5, '', small).setOrigin(0, 1).setDepth(1000);
+    this.add.text(GAME_WIDTH - 6, GAME_HEIGHT - 5, 'Q/E scene   R season   T day/night', small).setOrigin(1, 1).setDepth(1000).setAlpha(0.85);
+    this.updateInfo();
 
-    this.cameras.main.fadeIn(300, 11, 20, 16);
+    const kb = this.input.keyboard!;
+    kb.on('keydown-Q', () => this.cycle('scene', -1));
+    kb.on('keydown-E', () => this.cycle('scene', 1));
+    kb.on('keydown-R', () => this.cycle('season', 1));
+    kb.on('keydown-T', () => this.cycle('time', 1));
+
+    this.cameras.main.fadeIn(400, 11, 20, 16);
     this.controls.sync();
-    this.panel = null;
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.controls.destroy());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.controls.destroy();
+      this.view.destroy();
+      kb.removeAllListeners();
+    });
+  }
+
+  private cycle(what: 'scene' | 'season' | 'time', dir: number) {
+    const s = { ...this.view.state };
+    const step = <T>(list: readonly T[], v: T) => list[(list.indexOf(v) + dir + list.length) % list.length];
+    if (what === 'scene') s.scene = step<SceneryId>(SCENERIES, s.scene);
+    if (what === 'season') s.season = step<Season>(SEASONS, s.season);
+    if (what === 'time') s.time = step<TimeOfDay>(TIMES, s.time);
+    this.registry.set('scenery', s);
+    const cam = this.cameras.main;
+    cam.fadeOut(120, 11, 20, 16);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.view.set(s);
+      this.updateInfo();
+      cam.fadeIn(220, 11, 20, 16);
+    });
+  }
+
+  private updateInfo() {
+    const s = this.view.state;
+    this.info.setText(`${SCENERY_NAMES[s.scene]}  -  ${cap(s.season)}  -  ${cap(s.time)}`);
   }
 
   private toggleControls() {
@@ -89,22 +120,19 @@ export class MenuScene extends Phaser.Scene {
       this.menu.setVisible(true);
     } else {
       this.menu.setVisible(false);
-      this.panel = showControlsPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 20);
+      this.panel = showControlsPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 30);
     }
   }
 
   private startGame() {
-    this.cameras.main.fadeOut(250, 11, 20, 16);
+    this.cameras.main.fadeOut(300, 11, 20, 16);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Play'));
   }
 
   update(_t: number, deltaMs: number) {
     const dt = Math.min(deltaMs / 1000, 0.05);
     this.controls.update();
-    this.scroll += dt * 240;
-    this.parallax.update(this.scroll, 0);
-    this.ambience.update(dt, this.scroll * 0.3, 0);
-
+    this.view.update(dt);
     if (this.panel) {
       if (this.controls.justPressed('back') || this.controls.justPressed('confirm')) this.toggleControls();
       return;

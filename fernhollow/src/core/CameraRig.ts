@@ -21,9 +21,9 @@ export class CameraRig {
 
   update(dt: number, player: PlayerCat) {
     const lookTarget =
-      Math.abs(player.vx) > 20
+      Math.abs(player.vx) > 10
         ? Phaser.Math.Clamp(player.vx * CAMERA.lookAheadPerSpeed, -CAMERA.lookAheadMax, CAMERA.lookAheadMax)
-        : player.facing * 40;
+        : player.facing * 20;
     this.look = damp(this.look, lookTarget, CAMERA.lookAheadRate, dt);
 
     const wantY = player.y + CAMERA.offsetY;
@@ -44,7 +44,8 @@ export class CameraRig {
     const cam = this.cam;
     const sx = Phaser.Math.Clamp(this.focusX - cam.width / 2, 0, Math.max(0, this.worldW - cam.width));
     const sy = Phaser.Math.Clamp(this.focusY - cam.height / 2, 0, Math.max(0, this.worldH - cam.height));
-    cam.setScroll(sx, sy);
+    // Whole pixels only, so pixel art never shimmers while scrolling.
+    cam.setScroll(Math.round(sx), Math.round(sy));
   }
 }
 
