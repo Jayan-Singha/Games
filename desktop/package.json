@@ -9,7 +9,8 @@
   "scripts": {
     "start": "electron .",
     "build:vinecrawl": "node build.js vinecrawl",
-    "build:crossfield": "node build.js crossfield"
+    "build:crossfield": "node build.js crossfield",
+    "build:fernhollow": "node build.js fernhollow"
   },
   "devDependencies": {
     "electron": "45.6.1",

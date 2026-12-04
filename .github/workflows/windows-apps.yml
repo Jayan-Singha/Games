@@ -4,13 +4,16 @@ name: Windows apps
 on:
   push:
     branches: [main]
+  # Pull requests build the .exe files too (download them from the run's Artifacts),
+  # but only main updates the public release.
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: windows-apps
+  group: windows-apps-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,14 +21,16 @@ jobs:
     runs-on: windows-latest
     strategy:
       matrix:
-        game: [vinecrawl, crossfield]
+        game: [vinecrawl, crossfield, fernhollow]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            desktop/package-lock.json
+            fernhollow/package-lock.json
       - run: npm ci
         working-directory: desktop
       - run: node build.js ${{ matrix.game }}
@@ -37,6 +42,7 @@ jobs:
 
   release:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

@@ -23,7 +23,17 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir site && cp -r index.html vinecrawl crossfield site/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fernhollow/package-lock.json
+      - name: Build Fernhollow
+        working-directory: fernhollow
+        run: npm ci && npm run build
+      - run: |
+          mkdir site && cp -r index.html vinecrawl crossfield site/
+          cp -r fernhollow/dist site/fernhollow
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -10,7 +10,7 @@ function createWindow() {
     minWidth: 360,
     minHeight: 560,
     title: game.title,
-    backgroundColor: '#17120d',
+    backgroundColor: game.background || '#17120d',
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
