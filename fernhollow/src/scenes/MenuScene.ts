@@ -3,6 +3,8 @@
 import Phaser from 'phaser';
 import { FONT, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { Controls } from '../input/Controls';
+import { gameState } from '../core/GameState';
+import { lookCatTexture } from '../art/catArt';
 import { Menu, showControlsPanel } from '../ui/Menu';
 import { SceneryView } from '../scenery/SceneryView';
 import {
@@ -40,6 +42,8 @@ export class MenuScene extends Phaser.Scene {
     this.panel = null;
     const state = (this.registry.get('scenery') as SceneryState | undefined) ?? initialScenery();
     this.registry.set('scenery', state);
+    // The cat sitting in the scene wears the player's coat.
+    this.registry.set('titleCat', lookCatTexture(this, gameState.data.profile.look));
     this.view = new SceneryView(this, state, true);
 
     const title = this.add
@@ -67,6 +71,7 @@ export class MenuScene extends Phaser.Scene {
 
     const items = [
       { label: 'Play', action: () => this.startGame() },
+      { label: 'Your cat', action: () => this.openCustomize() },
       { label: 'Controls', action: () => this.toggleControls() },
     ];
     if (IS_DESKTOP) items.push({ label: 'Quit', action: () => window.close() });
@@ -122,6 +127,11 @@ export class MenuScene extends Phaser.Scene {
       this.menu.setVisible(false);
       this.panel = showControlsPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 30);
     }
+  }
+
+  private openCustomize() {
+    this.cameras.main.fadeOut(200, 11, 20, 16);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Customize'));
   }
 
   private startGame() {

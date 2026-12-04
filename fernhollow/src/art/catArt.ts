@@ -2,6 +2,7 @@
 // colours can be generated, so clanmates and rivals can reuse it later.
 import Phaser from 'phaser';
 import { makeCanvas, pixelize } from './pixel';
+import { rigColours, type CatLook } from '../data/catLook';
 
 export interface CatPalette {
   base: string;
@@ -338,6 +339,16 @@ export function createCatTexture(scene: Phaser.Scene, key: string, pal: CatPalet
   });
   const tex = scene.textures.addCanvas(key, sheetCanvas)!;
   all.forEach((name, i) => tex.add(name, 0, i * CAT_FRAME.w, 0, CAT_FRAME.w, CAT_FRAME.h));
+}
+
+/** A sprite-sheet cat in the colours of a customised look (title screen); returns its texture key. */
+export function lookCatTexture(scene: Phaser.Scene, look: CatLook) {
+  const c = rigColours(look.coat);
+  const pal: CatPalette = { base: c.body, dark: c.pointsDark, light: c.light, stripe: c.stripe ?? c.body, eye: c.eye, nose: c.nose };
+  const key = `cat-look-${[pal.base, pal.dark, pal.light, pal.stripe, pal.eye].join('').replace(/#/g, '')}`;
+  createCatTexture(scene, key, pal);
+  createCatAnimations(scene, key);
+  return key;
 }
 
 /** Registers the animations for a cat texture. */

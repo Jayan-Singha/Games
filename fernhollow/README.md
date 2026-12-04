@@ -44,6 +44,8 @@ src/
   scenes/                 Boot (makes art) -> Menu -> Play (+ Hud, Pause)
   entities/PlayerCat.ts   Cat movement, climbing and custom pixel physics
   entities/CatRig.ts      Procedural cat body: IK legs that plant paws on the ground or bark, springy tail
+  data/catLook.ts         Cat build sliders, coat colours, patterns, eye colours -> rig sizes and colours
+  scenes/CustomizeScene.ts  "Your cat" menu with a live preview
   input/Controls.ts       Keyboard + gamepad -> actions ("jump", "sprint")
   core/
     events.ts             Typed event bus ("player:pounce", "territory:enter"...)

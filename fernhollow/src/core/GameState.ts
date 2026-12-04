@@ -1,10 +1,14 @@
 // Everything about the player's run that should survive between levels and
 // sessions. Kept as plain JSON so saving is just localStorage (works in the
 // desktop app too). Hunting and clan systems will add their fields here.
+import { DEFAULT_LOOK, cloneLook, normalizeLook, type CatLook } from '../data/catLook';
+
 export interface PlayerProfile {
   name: string;
   clanId: string;
   rankId: string;
+  /** Body build and coat, set in the customisation menu. */
+  look: CatLook;
 }
 
 export interface SaveData {
@@ -23,7 +27,7 @@ const STORAGE_KEY = 'fernhollow.save.v1';
 export function newSave(): SaveData {
   return {
     version: 1,
-    profile: { name: 'Wren', clanId: 'mossbank', rankId: 'learner' },
+    profile: { name: 'Wren', clanId: 'mossbank', rankId: 'learner', look: cloneLook(DEFAULT_LOOK) },
     checkpoints: {},
     hunting: {},
     clan: {},
@@ -42,7 +46,9 @@ export class GameState {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as SaveData;
-      return parsed.version === 1 ? parsed : null;
+      if (parsed.version !== 1) return null;
+      parsed.profile.look = normalizeLook(parsed.profile.look);
+      return parsed;
     } catch {
       return null;
     }

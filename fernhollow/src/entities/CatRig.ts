@@ -11,9 +11,13 @@
 // pixel art.
 import Phaser from 'phaser';
 import { CAT } from '../config';
-import type { CatPalette } from '../art/catArt';
+import { rigColours, rigDims, type CatLook, type RigColours, type RigDims } from '../data/catLook';
 import { pixelize } from '../art/pixel';
-import type { Level } from '../world/Level';
+
+/** Anything the rig can stand on: the level, or a flat floor in the customisation menu. */
+export interface RigGround {
+  surfaceBetween(x: number, yTop: number, yBottom: number, includeOneWay: boolean): number | null;
+}
 
 type Vec = { x: number; y: number };
 
@@ -50,17 +54,8 @@ interface Leg {
 }
 
 // Sizes in world pixels.
-const BODY_HALF = 6; // shoulder/hip distance from the body centre
-const STAND_H = 10; // shoulder height above the ground
-const CROUCH_H = 5.5;
 /** Most the shoulders can sit above/below the body centre on slopes. */
 const MAX_TILT = 3.2;
-// Bone lengths. Front: upper arm, forearm, forepaw. Hind: thigh, shin, hind foot (to the hock).
-const FRONT = [4.6, 4.4, 1.7];
-const HIND = [4.6, 4.8, 3.4];
-const reachOf = (front: boolean) => (front ? FRONT[0] + FRONT[1] + FRONT[2] : HIND[0] + HIND[1] + HIND[2]);
-const TAIL_SEGS = 7;
-const TAIL_SEG = 2.3;
 
 const CANVAS = 80;
 const ORIGIN = { x: 40, y: 52 };
@@ -88,20 +83,22 @@ export class CatRig {
   private wasClimbing = false;
   private time = 0;
   private blink = 0;
-  private keep: string[];
+  private keep: string[] = [];
+  private d!: RigDims;
+  private c!: RigColours;
   /** Seconds since leaving the ground in a jump (hind paws push off for a moment). */
   private airTime = 9;
   private pushOff: Vec[] = [];
 
   constructor(
     scene: Phaser.Scene,
-    private level: Level,
-    private pal: CatPalette,
+    private level: RigGround,
+    look: CatLook,
     key: string,
   ) {
+    this.setLook(look);
     this.canvas = scene.textures.createCanvas(key, CANVAS, CANVAS)!;
     this.image = scene.add.image(0, 0, key).setOrigin(ORIGIN.x / CANVAS, ORIGIN.y / CANVAS).setDepth(10);
-    this.keep = [pal.base, pal.dark, pal.light, pal.stripe, OUTLINE];
     const leg = (front: boolean, near: boolean): Leg => ({
       front,
       near,
@@ -117,10 +114,26 @@ export class CatRig {
     this.legs = [leg(true, true), leg(true, false), leg(false, true), leg(false, false)];
   }
 
+  /** Change the cat's build and coat (takes effect on the next frame). */
+  setLook(look: CatLook) {
+    const segs = this.d?.tailSegs;
+    this.d = rigDims(look.build);
+    this.c = rigColours(look.coat);
+    const c = this.c;
+    this.keep = [c.body, c.bodyDark, c.light, c.points, c.pointsDark, OUTLINE];
+    if (c.stripe) this.keep.push(c.stripe);
+    if (segs !== this.d.tailSegs) this.tail = [];
+  }
+
+  private reach(front: boolean) {
+    const b = front ? this.d.front : this.d.hind;
+    return b[0] + b[1] + b[2];
+  }
+
   /** Put the cat's paws straight onto the ground under it (spawn, respawn). */
   reset(s: RigInput) {
-    this.shoulderY = s.y - STAND_H;
-    this.hipY = s.y - STAND_H;
+    this.shoulderY = s.y - this.d.standH;
+    this.hipY = s.y - this.d.standH;
     for (const l of this.legs) {
       const a = this.attach(l, s);
       const x = a.x + (l.front ? 1 : -1) * s.facing;
@@ -154,13 +167,13 @@ export class CatRig {
   // ------------------------------------------------------------ skeleton
 
   private shoulder(s: RigInput): Vec {
-    if (s.climb) return { x: s.x + s.climb.side * 1.8, y: s.y - 16 };
-    return { x: s.x + s.facing * BODY_HALF * Math.cos(this.pitch), y: this.shoulderY };
+    if (s.climb) return { x: s.x + s.climb.side * 1.8, y: s.y - 5 - this.d.bodyHalf * 1.85 };
+    return { x: s.x + s.facing * this.d.bodyHalf * Math.cos(this.pitch), y: this.shoulderY };
   }
 
   private hip(s: RigInput): Vec {
     if (s.climb) return { x: s.x - s.climb.side * 1.4, y: s.y - 5 };
-    return { x: s.x - s.facing * BODY_HALF * Math.cos(this.pitch), y: this.hipY };
+    return { x: s.x - s.facing * this.d.bodyHalf * Math.cos(this.pitch), y: this.hipY };
   }
 
   /** Where a leg joins the body. Far legs sit a pixel further along so both pairs show. */
@@ -180,10 +193,10 @@ export class CatRig {
 
   private updateGround(dt: number, s: RigInput) {
     const f = s.facing;
-    const height = (s.crouching ? CROUCH_H : STAND_H) - s.land * 3.5;
+    const height = (s.crouching ? this.d.crouchH : this.d.standH) - s.land * 3.5;
     // The spine rests on the ground a little ahead of and behind the cat's centre.
-    const gF = this.groundAt(s.x + f * BODY_HALF, s.y);
-    const gB = this.groundAt(s.x - f * BODY_HALF, s.y);
+    const gF = this.groundAt(s.x + f * this.d.bodyHalf, s.y);
+    const gB = this.groundAt(s.x - f * this.d.bodyHalf, s.y);
     const speed = Math.abs(s.vx);
     const gait = speed > CAT.runSpeed + 40 ? GAITS.gallop : speed > 105 ? GAITS.trot : GAITS.walk;
     const moving = speed > 6;
@@ -247,7 +260,7 @@ export class CatRig {
       }
       l.flex = Math.max(0, l.flex - 0.25);
       // A planted paw that the body has left far behind gets dragged (only after big jolts).
-      const reach = reachOf(l.front) + 1;
+      const reach = this.reach(l.front) + 1;
       const d = Math.hypot(l.paw.x - a.x, l.paw.y - a.y);
       if (d > reach) {
         l.paw.x = a.x + ((l.paw.x - a.x) / d) * reach;
@@ -332,11 +345,11 @@ export class CatRig {
     // Pitch the body with the flight path: nose up rising, nose down falling.
     const target = Phaser.Math.Clamp(Math.atan2(-s.vy, Math.abs(s.vx) + 140) * 0.9, -0.55, 0.5);
     this.pitch += (target - this.pitch) * Math.min(1, dt * 10);
-    const cy = s.y - STAND_H - 1;
+    const cy = s.y - this.d.standH - 1;
     const sin = Math.sin(this.pitch);
     const k = Math.min(1, dt * 30);
-    this.shoulderY += (cy - sin * BODY_HALF - this.shoulderY) * k;
-    this.hipY += (cy + sin * BODY_HALF - this.hipY) * k;
+    this.shoulderY += (cy - sin * this.d.bodyHalf - this.shoulderY) * k;
+    this.hipY += (cy + sin * this.d.bodyHalf - this.hipY) * k;
 
     const phase = s.pouncing ? 'pounce' : s.vy < -150 ? 'rise' : s.vy < 110 ? 'tuck' : 'reach';
     this.legs.forEach((l, i) => {
@@ -345,7 +358,7 @@ export class CatRig {
       const a = this.attach(l, s);
       // Push-off: hind paws stay planted while the legs can still reach them.
       const pin = this.pushOff[i];
-      if (!l.front && pin && this.airTime < 0.1 && s.vy < 0 && Math.hypot(pin.x - a.x, pin.y - a.y) < reachOf(false)) {
+      if (!l.front && pin && this.airTime < 0.1 && s.vy < 0 && Math.hypot(pin.x - a.x, pin.y - a.y) < this.reach(false)) {
         l.paw = { ...pin };
         l.flex = 0;
         return;
@@ -420,7 +433,7 @@ export class CatRig {
     const uy = (sh.y - hip.y) / (Math.hypot(sh.x - hip.x, sh.y - hip.y) || 1);
     const base = { x: hip.x - ux * 2.5, y: hip.y - uy * 2.5 - (s.climb ? 0 : 1) };
     if (!this.tail.length) {
-      for (let i = 0; i < TAIL_SEGS; i++) this.tail.push({ x: base.x - ux * i * TAIL_SEG, y: base.y });
+      for (let i = 0; i < this.d.tailSegs; i++) this.tail.push({ x: base.x - ux * i * this.d.tailSeg, y: base.y });
       this.tailPrev = this.tail.map((p) => ({ ...p }));
     }
     // The shape the tail "wants": a relaxed curve up when idle, streaming back when running,
@@ -449,13 +462,13 @@ export class CatRig {
     const f = s.climb ? s.climb.side : s.facing;
     const pts: Vec[] = [base];
     let ang = back + lift * f;
-    for (let i = 1; i < TAIL_SEGS; i++) {
+    for (let i = 1; i < this.d.tailSegs; i++) {
       ang += curl * f;
-      pts.push({ x: pts[i - 1].x + Math.cos(ang) * TAIL_SEG, y: pts[i - 1].y + Math.sin(ang) * TAIL_SEG });
+      pts.push({ x: pts[i - 1].x + Math.cos(ang) * this.d.tailSeg, y: pts[i - 1].y + Math.sin(ang) * this.d.tailSeg });
     }
     // Verlet: each segment chases its target with lag, keeping its length.
     this.tail[0] = base;
-    for (let i = 1; i < TAIL_SEGS; i++) {
+    for (let i = 1; i < this.d.tailSegs; i++) {
       const p = this.tail[i];
       const prev = this.tailPrev[i];
       const vx = (p.x - prev.x) * 0.82;
@@ -468,8 +481,8 @@ export class CatRig {
       const dx = p.x - a.x;
       const dy = p.y - a.y;
       const d = Math.hypot(dx, dy) || 1;
-      p.x = a.x + (dx / d) * TAIL_SEG;
-      p.y = a.y + (dy / d) * TAIL_SEG;
+      p.x = a.x + (dx / d) * this.d.tailSeg;
+      p.y = a.y + (dy / d) * this.d.tailSeg;
     }
   }
 
@@ -481,7 +494,8 @@ export class CatRig {
     const ox = ORIGIN.x - Math.round(s.x);
     const oy = ORIGIN.y - Math.round(s.y);
     const P = (p: Vec): Vec => ({ x: p.x + ox, y: p.y + oy });
-    const pal = this.pal;
+    const c = this.c;
+    const d = this.d;
     g.lineCap = 'round';
     g.lineJoin = 'round';
 
@@ -497,51 +511,79 @@ export class CatRig {
       nx = -s.climb.side;
       ny = 0;
     }
+    const fluff = d.fur;
 
-    // Tail.
+    // Tail: thicker with fluff; tabby rings; colourpoint tails are dark.
     const tail = this.tail.map(P);
-    this.stroke(g, tail, pal.dark, 2.8);
-    this.stroke(g, tail.slice(0, -1), pal.base, 1.6);
+    const tw = d.tailW;
+    this.stroke(g, tail, c.pointsDark, tw);
+    this.stroke(g, tail.slice(0, -1), c.points, Math.max(1.2, tw - 1.2));
+    if (c.stripe) {
+      for (let i = 2; i < tail.length - 1; i += 2) this.stroke(g, [tail[i], tail[i + 1]], c.stripe, Math.max(1.2, tw - 1.2));
+    }
 
     // Far legs, behind the body.
-    for (const l of this.legs) if (!l.near) this.drawLeg(g, l, s, P, pal.dark, pal.dark);
+    for (const l of this.legs) if (!l.near) this.drawLeg(g, l, s, P, c.pointsDark, c.pointsDark, false);
 
-    // Body: a lean torso, deeper at the chest, with a tucked belly and a rounded haunch.
+    // Body: torso with a deeper chest and rounded haunch; plumpness and fur fill it out.
     const cx = (sh.x + hip.x) / 2;
     const cy = (sh.y + hip.y) / 2;
     const ang = Math.atan2(uy, ux);
-    const thick = s.crouching ? 2.4 : 2.7;
-    g.fillStyle = pal.base;
+    const thick = s.crouching ? d.thick * 0.85 : d.thick;
+    g.fillStyle = c.body;
     g.beginPath();
-    g.ellipse(cx + nx * 0.2, cy + ny * 0.2, BODY_HALF + 2.6, thick, ang, 0, Math.PI * 2);
-    g.fill();
-    // Chest (deeper) and haunch.
-    g.beginPath();
-    g.ellipse(sh.x - nx * 0.4, sh.y - ny * 0.4, 3.0, 3.1, ang, 0, Math.PI * 2);
+    g.ellipse(cx - nx * 0.1, cy - ny * 0.1, d.bodyHalf + 2.6, thick, ang, 0, Math.PI * 2);
     g.fill();
     g.beginPath();
-    g.ellipse(hip.x + nx * 0.1, hip.y + ny * 0.1, 3.0, 2.9, ang, 0, Math.PI * 2);
+    g.ellipse(sh.x - nx * 0.4, sh.y - ny * 0.4, d.chest, d.chest * 1.03, ang, 0, Math.PI * 2);
     g.fill();
-    // Light bib on the chest.
-    g.fillStyle = pal.light;
     g.beginPath();
-    g.ellipse(sh.x + ux * 1.6 - nx * 1.6, sh.y + uy * 1.6 - ny * 1.6, 1.7, 1.6, ang, 0, Math.PI * 2);
+    g.ellipse(hip.x, hip.y, d.haunch, d.haunch * 0.95, ang, 0, Math.PI * 2);
     g.fill();
-    // Tabby stripes across the back.
-    g.strokeStyle = pal.stripe;
-    g.lineWidth = 1;
-    for (let i = 0; i < 3; i++) {
-      const t = -0.55 + i * 0.5;
-      const bx = cx + ux * t * BODY_HALF + nx * 2.5;
-      const by = cy + uy * t * BODY_HALF + ny * 2.5;
+    // Fluffy fur: tufts along the back, belly and chest ruff.
+    if (fluff > 0.15) {
+      const n = 9;
+      for (let i = 0; i <= n; i++) {
+        const t = -1 + (2 * i) / n;
+        const along = t * (d.bodyHalf + 2);
+        const wob = Math.sin(i * 2.3) * 0.4;
+        for (const side of [1, -1]) {
+          const r = thick + fluff * (side < 0 ? 1.1 : 0.6) + wob;
+          const px = cx + ux * along + nx * r * side * 0.92;
+          const py = cy + uy * along + ny * r * side * 0.92;
+          g.beginPath();
+          g.ellipse(px, py, 0.7 + fluff * 0.5, 0.7 + fluff * 0.5, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      // Ruff at the chest.
       g.beginPath();
-      g.moveTo(bx, by);
-      g.lineTo(bx - nx * 1.8 + ux * 0.6, by - ny * 1.8 + uy * 0.6);
-      g.stroke();
+      g.ellipse(sh.x + ux * 1.5 - nx * 1.2, sh.y + uy * 1.5 - ny * 1.2, 2 + fluff * 1.3, 2 + fluff * 1.1, ang, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Light bib on the chest.
+    g.fillStyle = c.light;
+    g.beginPath();
+    g.ellipse(sh.x + ux * 1.6 - nx * 1.6, sh.y + uy * 1.6 - ny * 1.6, 1.7 + fluff * 0.6, 1.6 + fluff * 0.5, ang, 0, Math.PI * 2);
+    g.fill();
+    // Tabby stripes across the back and haunch.
+    if (c.stripe) {
+      g.strokeStyle = c.stripe;
+      g.lineWidth = 1;
+      const n = Math.max(3, Math.round(d.bodyHalf * 0.6));
+      for (let i = 0; i < n; i++) {
+        const t = -0.75 + (i * 1.45) / (n - 1);
+        const bx = cx + ux * t * d.bodyHalf + nx * (thick - 0.6);
+        const by = cy + uy * t * d.bodyHalf + ny * (thick - 0.6);
+        g.beginPath();
+        g.moveTo(bx, by);
+        g.lineTo(bx - nx * (thick * 0.7) + ux * 0.7, by - ny * (thick * 0.7) + uy * 0.7);
+        g.stroke();
+      }
     }
 
     // Near legs.
-    for (const l of this.legs) if (l.near) this.drawLeg(g, l, s, P, pal.base, pal.light);
+    for (const l of this.legs) if (l.near) this.drawLeg(g, l, s, P, c.points, c.pattern === 'colourpoint' ? c.points : c.light, true);
 
     // Head: look direction and the head's own "up".
     const stalk = s.crouching;
@@ -559,18 +601,20 @@ export class CatRig {
     lx /= ll;
     ly /= ll;
     const hu = { x: f * ly, y: -f * lx }; // head up
+    const hs = d.head;
     const neckUp = s.climb ? -0.3 : stalk ? 0.8 : 3.4;
-    const neckFwd = s.climb ? 3.6 : stalk ? 4.2 : 2.6;
+    const neckFwd = (s.climb ? 3.6 : stalk ? 4.2 : 2.6) + (hs - 1) * 2;
     const hx = sh.x + ux * neckFwd + nx * neckUp;
     const hy = sh.y + uy * neckFwd + ny * neckUp;
     // Neck.
-    this.stroke(g, [{ x: sh.x + nx * 0.8, y: sh.y + ny * 0.8 }, { x: hx - lx * 0.8, y: hy - ly * 0.8 }], pal.base, 3.1);
-    const at = (fw: number, up: number) => ({ x: hx + lx * fw + hu.x * up, y: hy + ly * fw + hu.y * up });
-    // Ears: far ear (darker) behind, near ear in front; tall triangles at the back of the skull.
+    this.stroke(g, [{ x: sh.x + nx * 0.8, y: sh.y + ny * 0.8 }, { x: hx - lx * 0.8, y: hy - ly * 0.8 }], c.body, 3.1 + fluff * 1.2);
+    const at = (fw: number, up: number) => ({ x: hx + (lx * fw + hu.x * up) * hs, y: hy + (ly * fw + hu.y * up) * hs });
+    // Ears: far ear behind, near ear in front; tall triangles at the back of the skull.
     const ear = (fw: number, color: string, tall: number) => {
-      const b1 = at(fw - 1.1, 1.6);
-      const b2 = at(fw + 1.1, 1.9);
-      const tip = at(fw + 0.2, 1.9 + tall);
+      const w = 1.1 * (0.8 + 0.2 * d.ears);
+      const b1 = at(fw - w, 1.6);
+      const b2 = at(fw + w, 1.9);
+      const tip = at(fw + 0.2, 1.9 + tall * d.ears);
       g.fillStyle = color;
       g.beginPath();
       g.moveTo(b1.x, b1.y);
@@ -579,44 +623,71 @@ export class CatRig {
       g.closePath();
       g.fill();
     };
-    ear(-1.5, pal.dark, stalk ? 2.6 : 3.6);
-    // Skull and muzzle.
+    const earTall = stalk ? 2.6 : 3.6;
+    ear(-1.5, c.pointsDark, earTall);
+    // Skull, cheeks and muzzle.
     const hang = Math.atan2(ly, lx);
-    g.fillStyle = pal.base;
+    g.fillStyle = c.body;
     g.beginPath();
-    g.ellipse(hx, hy, 3.0, 2.6, hang, 0, Math.PI * 2);
+    g.ellipse(hx, hy, 3.0 * hs, 2.6 * hs, hang, 0, Math.PI * 2);
     g.fill();
+    if (fluff > 0.45) {
+      const ch = at(0.2, -1.6);
+      g.beginPath();
+      g.ellipse(ch.x, ch.y, (1.6 + fluff) * hs, (1.3 + fluff * 0.6) * hs, hang, 0, Math.PI * 2);
+      g.fill();
+    }
     const m = at(2.3, -0.7);
+    g.fillStyle = c.pattern === 'colourpoint' ? c.points : c.body;
     g.beginPath();
-    g.ellipse(m.x, m.y, 1.8, 1.4, hang, 0, Math.PI * 2);
+    g.ellipse(m.x, m.y, 1.8 * hs, 1.4 * hs, hang, 0, Math.PI * 2);
     g.fill();
-    ear(0.1, pal.base, stalk ? 2.6 : 3.6);
-    // Chin and cheek in the light colour.
-    const chin = at(2.0, -1.4);
-    g.fillStyle = pal.light;
-    g.beginPath();
-    g.ellipse(chin.x, chin.y, 1.4, 0.8, hang, 0, Math.PI * 2);
-    g.fill();
+    if (c.pattern === 'colourpoint') {
+      // Mask over the face.
+      const mk = at(1.4, -0.2);
+      g.beginPath();
+      g.ellipse(mk.x, mk.y, 1.9 * hs, 1.7 * hs, hang, 0, Math.PI * 2);
+      g.fill();
+    }
+    ear(0.1, c.points, earTall);
+    if (c.pattern !== 'colourpoint') {
+      // Chin and cheek in the light colour.
+      const chin = at(2.0, -1.4);
+      g.fillStyle = c.light;
+      g.beginPath();
+      g.ellipse(chin.x, chin.y, 1.4 * hs, 0.8 * hs, hang, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (c.stripe) {
+      // Forehead stripes.
+      const a1 = at(0.2, 2.2);
+      const a2 = at(0.6, 1.0);
+      this.stroke(g, [a1, a2], c.stripe, 1);
+      const b1 = at(-1.2, 1.8);
+      const b2 = at(-0.8, 0.8);
+      this.stroke(g, [b1, b2], c.stripe, 1);
+    }
+
     pixelize(this.canvas.canvas, { alphaCut: 120, outline: OUTLINE, keep: this.keep });
     // Tiny face details go on after pixelizing so they stay exact single pixels.
-    // Nose tip, eye.
     const nose = at(3.9, -0.4);
-    g.fillStyle = pal.nose;
+    g.fillStyle = c.nose;
     g.fillRect(Math.round(nose.x - 0.5), Math.round(nose.y - 0.5), 1, 1);
     this.blink = (this.blink + 1) % 400;
     const eye = at(1.3, 0.5);
     const ex = Math.round(eye.x - 0.5);
     const ey = Math.round(eye.y - 0.5);
+    const fwd = lx >= 0 ? 1 : -1;
     if (this.blink < 392) {
-      g.fillStyle = pal.eye;
+      g.fillStyle = c.eye;
       g.fillRect(ex, ey, 1, 1);
+      if (hs > 1.08) g.fillRect(ex - fwd, ey, 1, 1);
       g.fillStyle = '#10140c';
-      g.fillRect(ex + (lx >= 0 ? 1 : -1), ey, 1, 1);
+      g.fillRect(ex + fwd, ey, 1, 1);
     } else {
-      g.fillStyle = pal.dark;
-      g.fillRect(Math.min(ex, ex + (lx >= 0 ? 1 : -1)), ey, 2, 1);
+      g.fillStyle = c.pointsDark;
+      g.fillRect(Math.min(ex, ex + fwd), ey, 2, 1);
     }
-
     this.canvas.refresh();
   }
 
@@ -627,10 +698,11 @@ export class CatRig {
     P: (p: Vec) => Vec,
     color: string,
     paw: string,
+    edge: boolean,
   ) {
     const a = P(this.attach(l, s));
-    const end = clampReach(a, P(l.paw), reachOf(l.front) - 0.05);
-    const [l1, l2, l3] = l.front ? FRONT : HIND;
+    const end = clampReach(a, P(l.paw), this.reach(l.front) - 0.05);
+    const [l1, l2, l3] = l.front ? this.d.front : this.d.hind;
     // The last bone (forepaw / hind foot) is placed first, from the paw up to the wrist or hock,
     // then the upper two bones are solved with IK to reach that joint.
     let v: Vec;
@@ -655,11 +727,13 @@ export class CatRig {
     let joint = { x: end.x + (v.x / vl) * l3, y: end.y + (v.y / vl) * l3 };
     joint = clampReach(a, joint, l1 + l2 - 0.05);
     const knee = solveIK(a, joint, l1, l2, bend, !!s.climb);
-    const [w1, w2, w3] = l.front ? [2.6, 1.8, 1.6] : [3.3, 1.9, 1.6];
+    const k = this.d.legW + this.d.fur * 0.25;
+    const [w1, w2, w3] = l.front ? [2.6 * k, 1.8 * k, 1.6] : [3.3 * k + this.d.fur * 0.6, 1.9 * k, 1.6];
     // Near legs get a darker edge so they read against the body.
-    if (l.near) {
-      this.stroke(g, [knee, joint, end], this.pal.stripe, w2 + 1);
-      this.stroke(g, [a, knee], this.pal.stripe, w1 + 0.8);
+    if (edge) {
+      const e = this.c.stripe ?? this.c.pointsDark;
+      this.stroke(g, [knee, joint, end], e, w2 + 1);
+      this.stroke(g, [a, knee], e, w1 + 0.8);
     }
     this.stroke(g, [a, knee], color, w1);
     this.stroke(g, [knee, joint], color, w2);

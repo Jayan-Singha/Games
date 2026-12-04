@@ -6,6 +6,7 @@ import { MenuScene } from './scenes/MenuScene';
 import { PlayScene } from './scenes/PlayScene';
 import { HudScene } from './scenes/HudScene';
 import { PauseScene } from './scenes/PauseScene';
+import { CustomizeScene } from './scenes/CustomizeScene';
 import font400 from '@fontsource/pixelify-sans/files/pixelify-sans-latin-400-normal.woff2';
 import font700 from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 
@@ -32,7 +33,7 @@ loadFonts().then(() => {
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
     // Scene order = draw order: HUD and Pause draw above Play.
-    scene: [BootScene, MenuScene, PlayScene, HudScene, PauseScene],
+    scene: [BootScene, MenuScene, CustomizeScene, PlayScene, HudScene, PauseScene],
   });
   // Handy for debugging from the browser console.
   (window as unknown as { game: Phaser.Game }).game = game;

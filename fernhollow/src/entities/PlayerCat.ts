@@ -7,7 +7,7 @@
 // either sticks to the ground under it or falls under gravity.
 import Phaser from 'phaser';
 import { CAT, PHYSICS_STEP, TILE } from '../config';
-import { PLAYER_PALETTE } from '../art/catArt';
+import { gameState } from '../core/GameState';
 import { CatRig } from './CatRig';
 import type { Controls } from '../input/Controls';
 import type { EventBus } from '../core/events';
@@ -59,7 +59,7 @@ export class PlayerCat {
   ) {
     this.x = x;
     this.y = y;
-    this.rig = new CatRig(scene, level, PLAYER_PALETTE, `${textureKey}-rig`);
+    this.rig = new CatRig(scene, level, gameState.data.profile.look, `${textureKey}-rig`);
     this.rig.reset(this.rigInput());
   }
 

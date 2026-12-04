@@ -408,10 +408,11 @@ export class SceneAmbience {
 
   private makeCat() {
     const s = this.anchors.catSpot;
-    const cat = this.add(this.scene.add.sprite(s.x, s.y + 4, 'cat-player', 'sit0').setOrigin(21 / 44, 26 / 31).setDepth(D.onMain + 2));
+    const key = (this.scene.registry.get('titleCat') as string | undefined) ?? 'cat-player';
+    const cat = this.add(this.scene.add.sprite(s.x, s.y + 4, key, 'sit0').setOrigin(21 / 44, 26 / 31).setDepth(D.onMain + 2));
     cat.setFlipX(s.facing < 0);
     this.nightTint(cat);
-    cat.play('cat-player-sit');
+    cat.play(`${key}-sit`);
   }
 
   // -------------------------------------------------------------- update
