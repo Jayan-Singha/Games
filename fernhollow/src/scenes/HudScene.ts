@@ -26,51 +26,51 @@ export class HudScene extends Phaser.Scene {
 
     const rank = clanSys?.playerRank;
     const panel = this.add.graphics();
-    panel.fillStyle(0x0b1410, 0.55).fillRoundedRect(14, 14, 330, 70, 12);
-    panel.fillStyle(clan?.color ?? 0x888888, 1).fillRoundedRect(26, 26, 14, 46, 4);
-    this.add.text(52, 24, `${gameState.data.profile.name} · ${rank?.name ?? ''} of ${clan?.name ?? '?'}`, {
+    panel.fillStyle(0x0b1410, 0.55).fillRoundedRect(6, 6, 176, 36, 4);
+    panel.fillStyle(clan?.color ?? 0x888888, 1).fillRect(11, 11, 4, 26);
+    this.add.text(20, 9, `${gameState.data.profile.name} · ${rank?.name ?? ''} of ${clan?.name ?? '?'}`, {
       fontFamily: FONT,
-      fontSize: '22px',
+      fontSize: '12px',
       fontStyle: 'bold',
       color: COLORS.ui,
     });
-    this.territory = this.add.text(52, 52, '', { fontFamily: FONT, fontSize: '18px', color: COLORS.uiSoft });
+    this.territory = this.add.text(20, 24, '', { fontFamily: FONT, fontSize: '10px', color: COLORS.uiSoft });
 
     this.add
-      .text(GAME_WIDTH - 18, 18, 'Esc  pause', { fontFamily: FONT, fontSize: '18px', color: COLORS.ui, stroke: COLORS.uiDark, strokeThickness: 4 })
+      .text(GAME_WIDTH - 6, 6, 'Esc  pause', { fontFamily: FONT, fontSize: '10px', color: COLORS.ui, stroke: COLORS.uiDark, strokeThickness: 3 })
       .setOrigin(1, 0)
       .setAlpha(0.8);
 
     const hint = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT - 30, '← → move   Shift sprint   Space jump   ↓ stalk   ↓ + Space pounce', {
+      .text(GAME_WIDTH / 2, GAME_HEIGHT - 12, 'Arrows move   Shift sprint   Space jump   Down stalk   Down+Space pounce', {
         fontFamily: FONT,
-        fontSize: '20px',
+        fontSize: '10px',
         color: COLORS.ui,
         stroke: COLORS.uiDark,
-        strokeThickness: 5,
+        strokeThickness: 3,
       })
       .setOrigin(0.5);
     this.tweens.add({ targets: hint, alpha: 0, delay: 9000, duration: 1500 });
 
     this.toast = this.add
-      .text(GAME_WIDTH / 2, 120, '', {
+      .text(GAME_WIDTH / 2, 60, '', {
         fontFamily: FONT,
-        fontSize: '34px',
+        fontSize: '18px',
         fontStyle: 'bold',
         color: COLORS.ui,
         stroke: COLORS.uiDark,
-        strokeThickness: 7,
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
       .setAlpha(0);
 
     this.debugText = this.add
-      .text(GAME_WIDTH - 18, 50, '', {
-        fontFamily: 'Consolas, Menlo, monospace',
-        fontSize: '15px',
+      .text(GAME_WIDTH - 6, 22, '', {
+        fontFamily: FONT,
+        fontSize: '10px',
         color: '#d8ffd0',
         backgroundColor: 'rgba(0,0,0,0.55)',
-        padding: { x: 8, y: 6 },
+        padding: { x: 4, y: 3 },
       })
       .setOrigin(1, 0);
 
@@ -90,11 +90,11 @@ export class HudScene extends Phaser.Scene {
 
   showToast(msg: string) {
     this.toastTween?.stop();
-    this.toast.setText(msg).setAlpha(0).setY(130);
+    this.toast.setText(msg).setAlpha(0).setY(66);
     this.toastTween = this.tweens.add({
       targets: this.toast,
       alpha: { from: 0, to: 1 },
-      y: 120,
+      y: 60,
       duration: 250,
       yoyo: true,
       hold: 1400,

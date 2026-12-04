@@ -12,9 +12,11 @@ import { PlayerCat } from '../entities/PlayerCat';
 import { Level } from '../world/Level';
 import { buildForestTest } from '../world/levels/forestTest';
 import { TerrainRenderer } from '../world/TerrainRenderer';
-import { Parallax } from '../world/Parallax';
+import { Backdrop } from '../world/Backdrop';
 import { Props } from '../world/Props';
-import { Ambience } from '../world/Ambience';
+import { SceneAmbience } from '../scenery/Ambience';
+import { makePalette } from '../scenery/palette';
+import { currentSeason, currentTime, type SceneryState } from '../scenery/types';
 import { Tile } from '../world/tiles';
 import { HuntingSystem } from '../systems/hunting/HuntingSystem';
 import { ClanSystem } from '../systems/clan/ClanSystem';
@@ -27,10 +29,10 @@ export class PlayScene extends Phaser.Scene {
   controls!: Controls;
 
   private rig!: CameraRig;
-  private parallax!: Parallax;
+  private backdrop!: Backdrop;
   private terrain!: TerrainRenderer;
   private props!: Props;
-  private ambience!: Ambience;
+  private ambience!: SceneAmbience;
   private checkpoint = { x: 0, y: 0 };
   private respawning = false;
   private debug = false;
@@ -46,20 +48,37 @@ export class PlayScene extends Phaser.Scene {
     this.respawning = false;
     this.debug = false;
 
+    // Season and time of day come from the title screen (or the real clock).
+    const scenery = (this.registry.get('scenery') as SceneryState | undefined) ?? {
+      scene: 'glade',
+      season: currentSeason(),
+      time: currentTime(),
+    };
+    const P = makePalette(scenery.season, scenery.time);
     const refScroll = this.level.data.playerStart.y - GAME_HEIGHT * 0.62;
-    this.parallax = new Parallax(this, refScroll);
-    this.terrain = new TerrainRenderer(this, this.level);
-    this.props = new Props(this, this.level);
-    this.ambience = new Ambience(this);
+    this.backdrop = new Backdrop(this, P, refScroll);
+    this.terrain = new TerrainRenderer(this, this.level, P);
+    this.props = new Props(this, this.level, P);
+    this.ambience = new SceneAmbience(
+      this,
+      scenery,
+      {
+        perches: [], flowers: [], water: [], pads: [], stream: [],
+        groundY: () => GAME_HEIGHT,
+        catSpot: { x: 0, y: 0, facing: 1 },
+        light: { x: 500, y: 60 },
+      },
+      { screenSpace: true },
+    );
 
     const saved = gameState.data.checkpoints[this.level.data.id];
     this.checkpoint = saved ?? { ...this.level.data.playerStart };
     this.player = new PlayerCat(this, this.level, this.bus, this.checkpoint.x, this.checkpoint.y);
+    if (scenery.time === 'night') this.player.sprite.setTint(0xa3acd0);
 
     this.controls = new Controls(this);
     this.rig = new CameraRig(this.cameras.main, this.level.widthPx, this.level.heightPx);
     this.rig.snapTo(this.player);
-    this.ambience.reset(this.cameras.main.scrollX, this.cameras.main.scrollY);
 
     this.systems = new SystemManager({
       scene: this,
@@ -107,8 +126,8 @@ export class PlayScene extends Phaser.Scene {
 
     this.rig.update(dt, this.player);
     const cam = this.cameras.main;
-    this.parallax.update(cam.scrollX, cam.scrollY);
-    this.ambience.update(dt, cam.scrollX, cam.scrollY);
+    this.backdrop.update(cam.scrollX, cam.scrollY);
+    this.ambience.update(dt);
     this.drawDebug();
   }
 
@@ -133,7 +152,6 @@ export class PlayScene extends Phaser.Scene {
       this.player.teleport(this.checkpoint.x, this.checkpoint.y - 2);
       this.player.frozen = false;
       this.rig.snapTo(this.player);
-      this.ambience.reset(cam.scrollX, cam.scrollY);
       cam.fadeIn(260, 11, 20, 16);
       this.respawning = false;
     });
@@ -164,10 +182,10 @@ export class PlayScene extends Phaser.Scene {
       }
     }
     const p = this.player;
-    g.lineStyle(2, 0x00ff88, 1).strokeRect(p.x - 16, p.y - p.height, 32, p.height);
-    g.fillStyle(0xffffff, 1).fillCircle(p.x, p.y, 3);
-    for (const m of this.level.markers('prey-spawn')) g.fillStyle(0xff66cc, 1).fillCircle(m.x, m.y - 10, 6);
-    for (const m of this.level.markers('checkpoint')) g.fillStyle(0x66ffff, 1).fillRect(m.x - 3, m.y - 40, 6, 40);
+    g.lineStyle(1, 0x00ff88, 1).strokeRect(p.x - 8, p.y - p.height, 16, p.height);
+    g.fillStyle(0xffffff, 1).fillRect(p.x - 1, p.y - 1, 2, 2);
+    for (const m of this.level.markers('prey-spawn')) g.fillStyle(0xff66cc, 1).fillRect(m.x - 2, m.y - 8, 4, 4);
+    for (const m of this.level.markers('checkpoint')) g.fillStyle(0x66ffff, 1).fillRect(m.x - 1, m.y - 20, 2, 20);
   }
 
   private cleanup() {
@@ -175,7 +193,7 @@ export class PlayScene extends Phaser.Scene {
     this.bus.destroy();
     this.controls.destroy();
     this.terrain.destroy();
-    this.parallax.destroy();
+    this.backdrop.destroy();
     this.props.destroy();
     this.ambience.destroy();
     this.player.destroy();

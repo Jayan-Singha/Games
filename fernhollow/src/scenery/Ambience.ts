@@ -8,7 +8,10 @@ import { BUTTERFLY_NAMES, LEAF_COLORS } from './critters';
 import type { Anchors } from './scenes';
 import type { SceneryState } from './types';
 
-const D = { stars: 1, clouds: 5, farFlyers: 15, midFlyers: 25, onMain: 33, weatherBack: 35, weatherFront: 45 };
+const TITLE_DEPTHS = { stars: 1, clouds: 5, farFlyers: 15, midFlyers: 25, onMain: 33, weatherBack: 35, weatherFront: 45 };
+// In gameplay the backdrop sits at negative depths, terrain at 5 and the cat at 10.
+const GAME_DEPTHS = { stars: -98, clouds: -96, farFlyers: -88, midFlyers: -80, onMain: 8, weatherBack: 20, weatherFront: 22 };
+let D = TITLE_DEPTHS;
 
 type Sprite = Phaser.GameObjects.Sprite;
 type Image = Phaser.GameObjects.Image;
@@ -54,8 +57,11 @@ export class SceneAmbience {
   private timers: Phaser.Time.TimerEvent[] = [];
   private r = rng(Date.now() & 0xffff);
   private time = 0;
+  private screenSpace: boolean;
 
   constructor(private scene: Phaser.Scene, private state: SceneryState, private anchors: Anchors, opts: AmbienceOptions = {}) {
+    this.screenSpace = !!opts.screenSpace;
+    D = this.screenSpace ? GAME_DEPTHS : TITLE_DEPTHS;
     const { season, time } = state;
     const day = time === 'day';
     const night = !day;
@@ -112,6 +118,8 @@ export class SceneAmbience {
   // ------------------------------------------------------------ helpers
 
   private add<T extends Phaser.GameObjects.GameObject>(o: T): T {
+    // In gameplay the ambience is a screen overlay that doesn't scroll with the world.
+    if (this.screenSpace) (o as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor?.(0);
     this.objs.push(o);
     return o;
   }

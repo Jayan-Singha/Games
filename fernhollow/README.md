@@ -6,7 +6,12 @@ plumbing that hunting and clan life will plug into.
 
 Everything here is original: the world (the Hollow), the four clans (Mossbank,
 Reedwater, Cinderfell, Galecrest), the ranks and all the art, which is drawn
-in code at start-up (no image files).
+in code at start-up (no image files) and turned into crisp pixel art.
+
+The game runs at 640x360 and scales up with square pixels. The title screen is
+a living forest scene: 4 locations x 4 seasons x day/night, with weather and
+wildlife. The season and time follow the real date and clock (southern
+hemisphere aware); the gameplay level uses the same season and time.
 
 ## Run it
 
@@ -28,6 +33,7 @@ in code at start-up (no image files).
 | Drop off a branch | Tap ↓ twice | Tap down twice |
 | Pause | Esc or P | Start |
 | Fullscreen / debug view | F11 / F3 | |
+| Title screen: scene / season / day-night | Q E / R / T | |
 
 ## How the code is laid out
 
@@ -49,9 +55,12 @@ src/
     LevelBuilder.ts       Short "pen" API for drawing levels
     levels/forestTest.ts  The test level
     TerrainRenderer.ts    Paints terrain into canvas chunks
-    Parallax.ts Props.ts Ambience.ts   Background, decorations, light motes
+    Backdrop.ts Props.ts  Parallax background and decorations (seasonal)
   ui/Menu.ts              Menus and the controls panel
-  art/                    Procedural cat sprite sheet and forest art
+  art/                    Pixelizer, cat sprite sheet
+  scenery/                Title scenes: palettes (season x time), painting
+                          primitives, 4 scene layouts, critter sprites,
+                          Ambience (weather + wildlife), SceneryView
   data/clans.ts prey.ts   Clans, ranks, prey species (data only for now)
   systems/
     hunting/HuntingSystem.ts   Placeholder: knows prey spawns, hears stalk/pounce

@@ -18,16 +18,16 @@ export class PauseScene extends Phaser.Scene {
     this.panel = null;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x0b1410, 0.6).setOrigin(0, 0);
     this.add
-      .text(GAME_WIDTH / 2, 170, 'Paused', {
+      .text(GAME_WIDTH / 2, 80, 'Paused', {
         fontFamily: FONT,
-        fontSize: '64px',
+        fontSize: '32px',
         fontStyle: 'bold',
         color: COLORS.ui,
         stroke: COLORS.uiDark,
-        strokeThickness: 10,
+        strokeThickness: 5,
       })
       .setOrigin(0.5);
-    this.menu = new Menu(this, GAME_WIDTH / 2, 290, [
+    this.menu = new Menu(this, GAME_WIDTH / 2, 140, [
       { label: 'Resume', action: () => this.resumeGame() },
       { label: 'Back to last checkpoint', action: () => this.restart() },
       { label: 'Controls', action: () => this.toggleControls() },
@@ -44,7 +44,7 @@ export class PauseScene extends Phaser.Scene {
       this.menu.setVisible(true);
     } else {
       this.menu.setVisible(false);
-      this.panel = showControlsPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 20);
+      this.panel = showControlsPanel(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 10);
     }
   }
 
