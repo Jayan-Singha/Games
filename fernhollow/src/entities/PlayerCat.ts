@@ -322,7 +322,7 @@ export class PlayerCat {
         this.vy = 0;
         this.grounded = true;
         this.pouncing = false;
-        this.landSquash = Math.min(1, impact / 450);
+        this.landSquash = Math.min(1, impact / 380);
         this.slope = this.measureSlope(land, oneWay);
         this.events.emit('player:land', { x: this.x, y: this.y, impact });
         return;
@@ -419,13 +419,14 @@ export class PlayerCat {
       climb: this.climbing
         ? { barkX: this.climbing.x - this.climbSide * this.climbing.halfW, side: this.climbSide }
         : null,
+      land: this.grounded ? this.landSquash : 0,
     };
   }
 
   // -------------------------------------------------------------- visuals
 
   private syncSprite(dt: number) {
-    this.landSquash = Math.max(0, this.landSquash - dt * 5);
+    this.landSquash = Math.max(0, this.landSquash - dt * 4);
     this.rig.update(dt, this.rigInput(), this.tint);
   }
 

@@ -49,7 +49,7 @@ export const CAT = {
   climbSpeed: 58,
   climbAccel: 500,
   /** Gap between the bark and the cat's centre while climbing. */
-  climbOffset: 5,
+  climbOffset: 6.5,
   climbLeapX: 190,
   climbLeapY: 250,
 
