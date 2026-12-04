@@ -61,7 +61,7 @@ export class CustomizeScene extends Phaser.Scene {
     this.controls = new Controls(this);
     this.look = cloneLook(gameState.data.profile.look);
     this.page = 'body';
-    this.index = 1;
+    this.index = 0;
     this.mode = 0;
     this.modeAuto = true;
     this.modeTime = 0;

@@ -28,13 +28,13 @@ export interface CatLook {
 }
 
 export const BUILD_SLIDERS: { key: keyof CatBuild; label: string; low: string; high: string }[] = [
+  { key: 'head', label: 'Head size', low: 'small', high: 'big' },
+  { key: 'legs', label: 'Leg length', low: 'short', high: 'long' },
   { key: 'plump', label: 'Plumpness', low: 'lean', high: 'round' },
   { key: 'length', label: 'Body length', low: 'compact', high: 'long' },
   { key: 'height', label: 'Height', low: 'low', high: 'tall' },
-  { key: 'legs', label: 'Leg length', low: 'short', high: 'long' },
-  { key: 'tail', label: 'Tail length', low: 'stubby', high: 'long' },
+  { key: 'tail', label: 'Tail length', low: 'short', high: 'long' },
   { key: 'fur', label: 'Fluffiness', low: 'sleek', high: 'fluffy' },
-  { key: 'head', label: 'Head size', low: 'small', high: 'big' },
   { key: 'ears', label: 'Ear size', low: 'small', high: 'big' },
 ];
 
@@ -90,7 +90,7 @@ export const EYE_COLOURS: EyeColour[] = [
 ];
 
 export const DEFAULT_LOOK: CatLook = {
-  build: { plump: 5, length: 5, height: 5, legs: 5, tail: 5, fur: 4, head: 5, ears: 5 },
+  build: { plump: 5, length: 5, height: 5, legs: 5, tail: 5, fur: 3, head: 5, ears: 5 },
   coat: { pattern: 'tabby', colour: 'grey', eyes: 'green' },
 };
 
@@ -146,29 +146,29 @@ export interface RigDims {
 }
 
 export function rigDims(b: CatBuild): RigDims {
+  // Sliders only nudge the proportions: every setting should still look like a natural cat.
   const n = (v: number) => (v - 5) / 5; // -1..1
   const plump = n(b.plump);
-  const legs = 1 + n(b.legs) * 0.18;
-  const height = 1 + n(b.height) * 0.12;
+  const legs = 1 + n(b.legs) * 0.1;
+  const height = 1 + n(b.height) * 0.07;
   const s = height * legs;
-  const fur = Math.max(0, b.fur) / 10;
+  const fur = (Math.max(0, b.fur) / 10) * 0.75;
   return {
-    bodyHalf: 6 + n(b.length) * 1.6,
-    standH: 10 * s,
-    crouchH: 5.5 * s,
-    // Average is a little plumper than a pure "lean" cat.
-    thick: 3.15 + plump * 0.9 + fur * 0.35,
-    chest: 3.3 + plump * 0.7 + fur * 0.4,
-    haunch: 3.25 + plump * 0.8 + fur * 0.3,
-    front: [4.6 * s, 4.4 * s, 1.7 * height],
-    hind: [4.6 * s, 4.8 * s, 3.4 * s],
-    legW: 1 + plump * 0.18,
-    tailSegs: Math.round(7 + n(b.tail) * 3.5),
+    bodyHalf: 6 + n(b.length) * 0.9,
+    standH: 11.5 * s,
+    crouchH: 6 * s,
+    thick: 2.75 + plump * 0.6 + fur * 0.3,
+    chest: 3.0 + plump * 0.5 + fur * 0.35,
+    haunch: 2.95 + plump * 0.55 + fur * 0.25,
+    front: [5.0 * s, 4.9 * s, 1.8 * height],
+    hind: [5.0 * s, 5.2 * s, 3.7 * s],
+    legW: 1 + plump * 0.12,
+    tailSegs: Math.round(7 + n(b.tail) * 2),
     tailSeg: 2.3,
-    tailW: 2.8 + fur * 1.6 + plump * 0.2,
+    tailW: 2.3 + fur * 1.3 + plump * 0.15,
     fur,
-    head: 1 + n(b.head) * 0.16,
-    ears: 1 + n(b.ears) * 0.3,
+    head: 1.14 + n(b.head) * 0.09,
+    ears: 1.05 + n(b.ears) * 0.17,
   };
 }
 

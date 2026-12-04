@@ -451,19 +451,26 @@ export class CatRig {
       lift = 0.3;
       curl = -0.05;
     } else if (speed > 105) {
-      lift = 0.25;
-      curl = 0.02;
+      lift = 0.2;
+      curl = 0.04;
+    } else if (speed > 6) {
+      // Walking: tail carried up with a soft curve.
+      lift = 0.55 + Math.sin(this.time * 2) * 0.06;
+      curl = 0.1;
     } else {
-      lift = 0.9 + Math.sin(this.time * 1.3) * 0.12;
-      curl = -0.22 + Math.sin(this.time * 1.7) * 0.06;
+      // Standing: tail hangs back and down, the tip curling up (a relaxed "J").
+      lift = -0.45 + Math.sin(this.time * 1.3) * 0.08;
+      curl = 0.26 + Math.sin(this.time * 1.7) * 0.05;
     }
     const back = Math.atan2(-uy, -ux);
     // Positive lift raises the tail (on a trunk: swings it out from the bark).
     const f = s.climb ? s.climb.side : s.facing;
     const pts: Vec[] = [base];
     let ang = back + lift * f;
+    // Longer tails spread the same curve over more segments.
+    const perSeg = (curl * 7) / this.d.tailSegs;
     for (let i = 1; i < this.d.tailSegs; i++) {
-      ang += curl * f;
+      ang += perSeg * f;
       pts.push({ x: pts[i - 1].x + Math.cos(ang) * this.d.tailSeg, y: pts[i - 1].y + Math.sin(ang) * this.d.tailSeg });
     }
     // Verlet: each segment chases its target with lag, keeping its length.
@@ -602,8 +609,8 @@ export class CatRig {
     ly /= ll;
     const hu = { x: f * ly, y: -f * lx }; // head up
     const hs = d.head;
-    const neckUp = s.climb ? -0.3 : stalk ? 0.8 : 3.4;
-    const neckFwd = (s.climb ? 3.6 : stalk ? 4.2 : 2.6) + (hs - 1) * 2;
+    const neckUp = s.climb ? -0.3 : stalk ? 1.2 : 4.6;
+    const neckFwd = (s.climb ? 3.6 : stalk ? 4.4 : 3.0) + (hs - 1) * 2;
     const hx = sh.x + ux * neckFwd + nx * neckUp;
     const hy = sh.y + uy * neckFwd + ny * neckUp;
     // Neck.
