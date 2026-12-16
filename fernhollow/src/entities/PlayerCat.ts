@@ -9,7 +9,6 @@ import Phaser from 'phaser';
 import { CAT, PHYSICS_STEP, TILE } from '../config';
 import { gameState } from '../core/GameState';
 import { CatRig } from './CatRig';
-import { styleById } from '../data/catStyles';
 import type { Controls } from '../input/Controls';
 import type { EventBus } from '../core/events';
 import type { Climbable, Level } from '../world/Level';
@@ -60,9 +59,7 @@ export class PlayerCat {
   ) {
     this.x = x;
     this.y = y;
-    // Experiment: ?catStyle=<id> picks one of the trial art styles.
-    const styleId = new URLSearchParams(globalThis.location?.search ?? '').get('catStyle') ?? 'current';
-    this.rig = new CatRig(scene, level, gameState.data.profile.look, `${textureKey}-rig`, styleById(styleId));
+    this.rig = new CatRig(scene, level, gameState.data.profile.look, `${textureKey}-rig`);
     this.rig.reset(this.rigInput());
   }
 

@@ -13,7 +13,6 @@ import Phaser from 'phaser';
 import { CAT } from '../config';
 import { rigColours, rigDims, type CatLook, type RigColours, type RigDims } from '../data/catLook';
 import { pixelize } from '../art/pixel';
-import { CAT_STYLES, type CatStyle } from '../data/catStyles';
 
 /** Anything the rig can stand on: the level, or a flat floor in the customisation menu. */
 export interface RigGround {
@@ -96,7 +95,6 @@ export class CatRig {
     private level: RigGround,
     look: CatLook,
     key: string,
-    private style: CatStyle = CAT_STYLES[0],
   ) {
     this.setLook(look);
     this.canvas = scene.textures.createCanvas(key, CANVAS, CANVAS)!;
@@ -119,17 +117,12 @@ export class CatRig {
   /** Change the cat's build and coat (takes effect on the next frame). */
   setLook(look: CatLook) {
     const segs = this.d?.tailSegs;
-    this.d = this.style.dims(rigDims(look.build));
+    this.d = rigDims(look.build);
     this.c = rigColours(look.coat);
     const c = this.c;
     this.keep = [c.body, c.bodyDark, c.light, c.points, c.pointsDark, OUTLINE];
     if (c.stripe) this.keep.push(c.stripe);
     if (segs !== this.d.tailSegs) this.tail = [];
-  }
-
-  private scaled<G extends { offsets: readonly number[]; duty: number; stride: number; lift: number }>(g: G) {
-    const k = this.style.stride;
-    return { offsets: g.offsets, duty: g.duty, stride: g.stride * k, lift: g.lift * Math.sqrt(k) };
   }
 
   private reach(front: boolean) {
@@ -205,14 +198,13 @@ export class CatRig {
     const gF = this.groundAt(s.x + f * this.d.bodyHalf, s.y);
     const gB = this.groundAt(s.x - f * this.d.bodyHalf, s.y);
     const speed = Math.abs(s.vx);
-    const base = speed > CAT.runSpeed + 40 ? GAITS.gallop : speed > 105 ? GAITS.trot : GAITS.walk;
-    const gait = this.scaled(base);
+    const gait = speed > CAT.runSpeed + 40 ? GAITS.gallop : speed > 105 ? GAITS.trot : GAITS.walk;
     const moving = speed > 6;
 
     if (moving) this.cycle = (this.cycle + (speed * dt) / gait.stride) % 1;
     // Gentle bob: the body dips as paws take weight. Galloping flexes the spine instead.
-    const bob = moving ? Math.sin(this.cycle * Math.PI * 4) * (base === GAITS.walk ? 0.5 : 0.9) : 0;
-    const flex = base === GAITS.gallop && moving ? Math.sin(this.cycle * Math.PI * 2) * 1.6 : 0;
+    const bob = moving ? Math.sin(this.cycle * Math.PI * 4) * (gait === GAITS.walk ? 0.5 : 0.9) : 0;
+    const flex = gait === GAITS.gallop && moving ? Math.sin(this.cycle * Math.PI * 2) * 1.6 : 0;
     const k = Math.min(1, dt * 22);
     // A cat keeps its back fairly level on steep ground and lets its legs take up the slope.
     const mid = (gF + gB) / 2;
@@ -411,7 +403,7 @@ export class CatRig {
     this.pitch = 0;
     const speed = Math.abs(s.vy);
     const moving = speed > 3;
-    const gait = this.scaled(GAITS.climb);
+    const gait = GAITS.climb;
     if (moving) this.cycle = (this.cycle + (speed * dt) / gait.stride) % 1;
     if (!this.wasClimbing) {
       for (const l of this.legs) {
@@ -546,28 +538,17 @@ export class CatRig {
     const ang = Math.atan2(uy, ux);
     const thick = s.crouching ? d.thick * 0.85 : d.thick;
     g.fillStyle = c.body;
-    if (this.style.body === 'capsule') {
-      // One smooth bean: a fat round-capped stroke from haunch to chest.
-      this.stroke(g, [{ x: hip.x - ux * 0.6, y: hip.y - uy * 0.6 }, { x: sh.x + ux * 0.4, y: sh.y + uy * 0.4 }], c.body, thick * 2);
-      g.beginPath();
-      g.ellipse(hip.x - ux * 0.3, hip.y - uy * 0.3, d.haunch, d.haunch * 0.98, ang, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.ellipse(sh.x, sh.y, d.chest, d.chest, ang, 0, Math.PI * 2);
-      g.fill();
-    } else {
-      g.beginPath();
-      g.ellipse(cx - nx * 0.1, cy - ny * 0.1, d.bodyHalf + 2.6, thick, ang, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.ellipse(sh.x - nx * 0.4, sh.y - ny * 0.4, d.chest, d.chest * 1.03, ang, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.ellipse(hip.x, hip.y, d.haunch, d.haunch * 0.95, ang, 0, Math.PI * 2);
-      g.fill();
-    }
+    g.beginPath();
+    g.ellipse(cx - nx * 0.1, cy - ny * 0.1, d.bodyHalf + 2.6, thick, ang, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.ellipse(sh.x - nx * 0.4, sh.y - ny * 0.4, d.chest, d.chest * 1.03, ang, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.ellipse(hip.x, hip.y, d.haunch, d.haunch * 0.95, ang, 0, Math.PI * 2);
+    g.fill();
     // Fluffy fur: tufts along the back, belly and chest ruff.
-    if (fluff > this.style.tuftsFrom) {
+    if (fluff > 0.15) {
       const n = 9;
       for (let i = 0; i <= n; i++) {
         const t = -1 + (2 * i) / n;
@@ -593,7 +574,7 @@ export class CatRig {
     g.ellipse(sh.x + ux * 1.6 - nx * 1.6, sh.y + uy * 1.6 - ny * 1.6, 1.7 + fluff * 0.6, 1.6 + fluff * 0.5, ang, 0, Math.PI * 2);
     g.fill();
     // Tabby stripes across the back and haunch.
-    if (c.stripe && this.style.stripes) {
+    if (c.stripe) {
       g.strokeStyle = c.stripe;
       g.lineWidth = 1;
       const n = Math.max(3, Math.round(d.bodyHalf * 0.6));
@@ -628,17 +609,16 @@ export class CatRig {
     ly /= ll;
     const hu = { x: f * ly, y: -f * lx }; // head up
     const hs = d.head;
-    const S = this.style;
-    const neckUp = s.climb ? -0.3 : stalk ? S.neckUpStalk : S.neckUp;
-    const neckFwd = (s.climb ? 3.6 : stalk ? S.neckFwd + 1.4 : S.neckFwd) + (hs - 1) * 2;
+    const neckUp = s.climb ? -0.3 : stalk ? 1.2 : 4.6;
+    const neckFwd = (s.climb ? 3.6 : stalk ? 4.4 : 3.0) + (hs - 1) * 2;
     const hx = sh.x + ux * neckFwd + nx * neckUp;
     const hy = sh.y + uy * neckFwd + ny * neckUp;
     // Neck.
-    this.stroke(g, [{ x: sh.x + nx * 0.8, y: sh.y + ny * 0.8 }, { x: hx - lx * 0.8, y: hy - ly * 0.8 }], c.body, S.neckW + fluff * 1.2);
+    this.stroke(g, [{ x: sh.x + nx * 0.8, y: sh.y + ny * 0.8 }, { x: hx - lx * 0.8, y: hy - ly * 0.8 }], c.body, 3.1 + fluff * 1.2);
     const at = (fw: number, up: number) => ({ x: hx + (lx * fw + hu.x * up) * hs, y: hy + (ly * fw + hu.y * up) * hs });
     // Ears: far ear behind, near ear in front; tall triangles at the back of the skull.
     const ear = (fw: number, color: string, tall: number) => {
-      const w = S.earW * (0.8 + 0.2 * d.ears);
+      const w = 1.1 * (0.8 + 0.2 * d.ears);
       const b1 = at(fw - w, 1.6);
       const b2 = at(fw + w, 1.9);
       const tip = at(fw + 0.2, 1.9 + tall * d.ears);
@@ -650,13 +630,13 @@ export class CatRig {
       g.closePath();
       g.fill();
     };
-    const earTall = stalk ? S.earTall * 0.72 : S.earTall;
+    const earTall = stalk ? 2.6 : 3.6;
     ear(-1.5, c.pointsDark, earTall);
     // Skull, cheeks and muzzle.
     const hang = Math.atan2(ly, lx);
     g.fillStyle = c.body;
     g.beginPath();
-    g.ellipse(hx, hy, S.skullW * hs, S.skullH * hs, hang, 0, Math.PI * 2);
+    g.ellipse(hx, hy, 3.0 * hs, 2.6 * hs, hang, 0, Math.PI * 2);
     g.fill();
     if (fluff > 0.45) {
       const ch = at(0.2, -1.6);
@@ -664,10 +644,10 @@ export class CatRig {
       g.ellipse(ch.x, ch.y, (1.6 + fluff) * hs, (1.3 + fluff * 0.6) * hs, hang, 0, Math.PI * 2);
       g.fill();
     }
-    const m = at(2.3 * S.muzzle + (1 - S.muzzle) * 1.2, -0.7);
+    const m = at(2.3, -0.7);
     g.fillStyle = c.pattern === 'colourpoint' ? c.points : c.body;
     g.beginPath();
-    g.ellipse(m.x, m.y, 1.8 * hs * S.muzzle, 1.4 * hs * S.muzzle, hang, 0, Math.PI * 2);
+    g.ellipse(m.x, m.y, 1.8 * hs, 1.4 * hs, hang, 0, Math.PI * 2);
     g.fill();
     if (c.pattern === 'colourpoint') {
       // Mask over the face.
@@ -679,13 +659,13 @@ export class CatRig {
     ear(0.1, c.points, earTall);
     if (c.pattern !== 'colourpoint') {
       // Chin and cheek in the light colour.
-      const chin = at(2.0 * S.muzzle + (1 - S.muzzle) * 1.2, -1.4 * (0.6 + 0.4 * S.muzzle));
+      const chin = at(2.0, -1.4);
       g.fillStyle = c.light;
       g.beginPath();
-      g.ellipse(chin.x, chin.y, 1.4 * hs * S.muzzle, 0.8 * hs * S.muzzle, hang, 0, Math.PI * 2);
+      g.ellipse(chin.x, chin.y, 1.4 * hs, 0.8 * hs, hang, 0, Math.PI * 2);
       g.fill();
     }
-    if (c.stripe && S.stripes) {
+    if (c.stripe) {
       // Forehead stripes.
       const a1 = at(0.2, 2.2);
       const a2 = at(0.6, 1.0);
@@ -697,7 +677,7 @@ export class CatRig {
 
     pixelize(this.canvas.canvas, { alphaCut: 120, outline: OUTLINE, keep: this.keep });
     // Tiny face details go on after pixelizing so they stay exact single pixels.
-    const nose = at(S.muzzle < 1 ? 2.3 * S.muzzle + 1.4 : 3.9, -0.4);
+    const nose = at(3.9, -0.4);
     g.fillStyle = c.nose;
     g.fillRect(Math.round(nose.x - 0.5), Math.round(nose.y - 0.5), 1, 1);
     this.blink = (this.blink + 1) % 400;
@@ -706,27 +686,11 @@ export class CatRig {
     const ey = Math.round(eye.y - 0.5);
     const fwd = lx >= 0 ? 1 : -1;
     if (this.blink < 392) {
-      if (S.eyes === 'big') {
-        // 2x2 coloured eye, dark pupil column at the front, one-pixel shine.
-        g.fillStyle = c.eye;
-        g.fillRect(Math.min(ex, ex - fwd), ey - 1, 2, 2);
-        g.fillStyle = '#10140c';
-        g.fillRect(ex + fwd, ey - 1, 1, 2);
-        g.fillStyle = '#fbf8f1';
-        g.fillRect(ex, ey - 1, 1, 1);
-      } else if (S.eyes === 'tall') {
-        // Tall simple eye: colour with a dark pupil in front.
-        g.fillStyle = c.eye;
-        g.fillRect(ex, ey - 1, 1, 2);
-        g.fillStyle = '#10140c';
-        g.fillRect(ex + fwd, ey - 1, 1, 2);
-      } else {
-        g.fillStyle = c.eye;
-        g.fillRect(ex, ey, 1, 1);
-        if (hs > 1.08) g.fillRect(ex - fwd, ey, 1, 1);
-        g.fillStyle = '#10140c';
-        g.fillRect(ex + fwd, ey, 1, 1);
-      }
+      g.fillStyle = c.eye;
+      g.fillRect(ex, ey, 1, 1);
+      if (hs > 1.08) g.fillRect(ex - fwd, ey, 1, 1);
+      g.fillStyle = '#10140c';
+      g.fillRect(ex + fwd, ey, 1, 1);
     } else {
       g.fillStyle = c.pointsDark;
       g.fillRect(Math.min(ex, ex + fwd), ey, 2, 1);
@@ -783,7 +747,7 @@ export class CatRig {
     this.stroke(g, [joint, end], color, w3);
     g.fillStyle = paw;
     const pf = s.climb ? 0 : s.facing * 0.6;
-    g.fillRect(Math.round(end.x + pf) - 1, Math.round(end.y) - 1, this.style.pawW, 1);
+    g.fillRect(Math.round(end.x + pf) - 1, Math.round(end.y) - 1, 2, 1);
   }
 
   private stroke(g: CanvasRenderingContext2D, pts: Vec[], color: string, width: number) {
