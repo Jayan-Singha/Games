@@ -9,7 +9,7 @@ const { execSync } = require('child_process');
 const GAMES = {
   vinecrawl: { title: 'Vinecrawl', appId: 'com.jayansingha.vinecrawl', width: 680, height: 900 },
   crossfield: { title: 'Crossfield', appId: 'com.jayansingha.crossfield', width: 600, height: 900 },
-  fernhollow: { title: 'Fernhollow', appId: 'com.jayansingha.fernhollow', width: 1280, height: 760, build: true, background: '#0b1410' },
+  fernhollow: { title: 'Cloudfall', appId: 'com.jayansingha.fernhollow', width: 1280, height: 760, build: true, background: '#0b1410' },
 };
 
 const name = process.argv[2];
