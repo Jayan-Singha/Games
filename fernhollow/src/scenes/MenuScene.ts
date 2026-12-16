@@ -47,7 +47,7 @@ export class MenuScene extends Phaser.Scene {
     this.view = new SceneryView(this, state, true);
 
     const title = this.add
-      .text(GAME_WIDTH / 2, 44, 'Fernhollow', {
+      .text(GAME_WIDTH / 2, 44, 'Cloudfall', {
         fontFamily: FONT,
         fontSize: '48px',
         fontStyle: 'bold',

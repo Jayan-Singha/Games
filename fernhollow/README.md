@@ -1,4 +1,4 @@
-# Fernhollow
+# Cloudfall
 
 A fast side-scrolling forest game where you play a cat of the Mossbank clan.
 This is the **foundation build**: movement, terrain, camera, menus and the
@@ -15,7 +15,7 @@ hemisphere aware); the gameplay level uses the same season and time.
 
 ## Run it
 
-- **Windows app:** download `Fernhollow-portable.exe` from the repo's
+- **Windows app:** download `Cloudfall-portable.exe` from the repo's
   [latest release](https://github.com/Jayan-Singha/games/releases/latest).
 - **Develop:** `npm install`, then `npm run dev` and open http://localhost:8080
   (rebuilds when you save). `npm run typecheck` checks types, `npm run build`

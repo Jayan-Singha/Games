@@ -33,7 +33,7 @@ if (serve) {
   const ctx = await esbuild.context(options);
   await ctx.watch();
   const { port } = await ctx.serve({ servedir: dist, port: 8080 });
-  console.log(`Fernhollow dev server: http://localhost:${port}`);
+  console.log(`Cloudfall dev server: http://localhost:${port}`);
 } else {
   await esbuild.build(options);
 }

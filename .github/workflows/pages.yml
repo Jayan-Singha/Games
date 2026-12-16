@@ -28,7 +28,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: fernhollow/package-lock.json
-      - name: Build Fernhollow
+      - name: Build Cloudfall
         working-directory: fernhollow
         run: npm ci && npm run build
       - run: |
