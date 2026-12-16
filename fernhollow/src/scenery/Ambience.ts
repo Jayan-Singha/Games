@@ -111,7 +111,7 @@ export class SceneAmbience {
     }
     if (anchors.stream.length) this.makeStreamFlow(season === 'winter' ? 8 : 22);
     if (day && season === 'winter') this.makeGroundGlints(14);
-    if (day) this.rabbitLater(4 + this.r() * 6);
+    if (day && !anchors.noRabbit) this.rabbitLater(4 + this.r() * 6);
     if (opts.rich) this.makeCat();
   }
 
