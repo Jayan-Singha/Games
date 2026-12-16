@@ -55,7 +55,7 @@ interface Leg {
 
 // Sizes in world pixels.
 /** Most the shoulders can sit above/below the body centre on slopes. */
-const MAX_TILT = 3.2;
+const MAX_TILT = 2.2;
 
 const CANVAS = 80;
 const ORIGIN = { x: 40, y: 52 };
@@ -123,6 +123,12 @@ export class CatRig {
     this.keep = [c.body, c.bodyDark, c.light, c.points, c.pointsDark, OUTLINE];
     if (c.stripe) this.keep.push(c.stripe);
     if (segs !== this.d.tailSegs) this.tail = [];
+  }
+
+  /** A gait with its stride (and step height) fitted to this cat's leg length. */
+  private scaled<G extends { offsets: readonly number[]; duty: number; stride: number; lift: number }>(g: G) {
+    const k = this.d.stride;
+    return { offsets: g.offsets, duty: g.duty, stride: g.stride * k, lift: g.lift * Math.sqrt(k) };
   }
 
   private reach(front: boolean) {
@@ -198,13 +204,14 @@ export class CatRig {
     const gF = this.groundAt(s.x + f * this.d.bodyHalf, s.y);
     const gB = this.groundAt(s.x - f * this.d.bodyHalf, s.y);
     const speed = Math.abs(s.vx);
-    const gait = speed > CAT.runSpeed + 40 ? GAITS.gallop : speed > 105 ? GAITS.trot : GAITS.walk;
+    const base = speed > CAT.runSpeed + 40 ? GAITS.gallop : speed > 105 ? GAITS.trot : GAITS.walk;
+    const gait = this.scaled(base);
     const moving = speed > 6;
 
     if (moving) this.cycle = (this.cycle + (speed * dt) / gait.stride) % 1;
     // Gentle bob: the body dips as paws take weight. Galloping flexes the spine instead.
-    const bob = moving ? Math.sin(this.cycle * Math.PI * 4) * (gait === GAITS.walk ? 0.5 : 0.9) : 0;
-    const flex = gait === GAITS.gallop && moving ? Math.sin(this.cycle * Math.PI * 2) * 1.6 : 0;
+    const bob = moving ? Math.sin(this.cycle * Math.PI * 4) * (base === GAITS.walk ? 0.5 : 0.9) : 0;
+    const flex = base === GAITS.gallop && moving ? Math.sin(this.cycle * Math.PI * 2) * 1.6 : 0;
     const k = Math.min(1, dt * 22);
     // A cat keeps its back fairly level on steep ground and lets its legs take up the slope.
     const mid = (gF + gB) / 2;
@@ -403,7 +410,7 @@ export class CatRig {
     this.pitch = 0;
     const speed = Math.abs(s.vy);
     const moving = speed > 3;
-    const gait = GAITS.climb;
+    const gait = this.scaled(GAITS.climb);
     if (moving) this.cycle = (this.cycle + (speed * dt) / gait.stride) % 1;
     if (!this.wasClimbing) {
       for (const l of this.legs) {
@@ -548,7 +555,7 @@ export class CatRig {
     g.ellipse(hip.x, hip.y, d.haunch, d.haunch * 0.95, ang, 0, Math.PI * 2);
     g.fill();
     // Fluffy fur: tufts along the back, belly and chest ruff.
-    if (fluff > 0.15) {
+    if (fluff > d.tuftsFrom) {
       const n = 9;
       for (let i = 0; i <= n; i++) {
         const t = -1 + (2 * i) / n;
@@ -609,16 +616,16 @@ export class CatRig {
     ly /= ll;
     const hu = { x: f * ly, y: -f * lx }; // head up
     const hs = d.head;
-    const neckUp = s.climb ? -0.3 : stalk ? 1.2 : 4.6;
-    const neckFwd = (s.climb ? 3.6 : stalk ? 4.4 : 3.0) + (hs - 1) * 2;
+    const neckUp = s.climb ? -0.3 : stalk ? d.neckUpStalk : d.neckUp;
+    const neckFwd = (s.climb ? 3.6 : stalk ? d.neckFwd + 1.4 : d.neckFwd) + (hs - 1) * 2;
     const hx = sh.x + ux * neckFwd + nx * neckUp;
     const hy = sh.y + uy * neckFwd + ny * neckUp;
     // Neck.
-    this.stroke(g, [{ x: sh.x + nx * 0.8, y: sh.y + ny * 0.8 }, { x: hx - lx * 0.8, y: hy - ly * 0.8 }], c.body, 3.1 + fluff * 1.2);
+    this.stroke(g, [{ x: sh.x + nx * 0.8, y: sh.y + ny * 0.8 }, { x: hx - lx * 0.8, y: hy - ly * 0.8 }], c.body, d.neckW + fluff * 1.2);
     const at = (fw: number, up: number) => ({ x: hx + (lx * fw + hu.x * up) * hs, y: hy + (ly * fw + hu.y * up) * hs });
     // Ears: far ear behind, near ear in front; tall triangles at the back of the skull.
     const ear = (fw: number, color: string, tall: number) => {
-      const w = 1.1 * (0.8 + 0.2 * d.ears);
+      const w = d.earW * (0.8 + 0.2 * d.ears);
       const b1 = at(fw - w, 1.6);
       const b2 = at(fw + w, 1.9);
       const tip = at(fw + 0.2, 1.9 + tall * d.ears);
@@ -630,13 +637,13 @@ export class CatRig {
       g.closePath();
       g.fill();
     };
-    const earTall = stalk ? 2.6 : 3.6;
+    const earTall = stalk ? d.earTall * 0.72 : d.earTall;
     ear(-1.5, c.pointsDark, earTall);
     // Skull, cheeks and muzzle.
     const hang = Math.atan2(ly, lx);
     g.fillStyle = c.body;
     g.beginPath();
-    g.ellipse(hx, hy, 3.0 * hs, 2.6 * hs, hang, 0, Math.PI * 2);
+    g.ellipse(hx, hy, d.skullW * hs, d.skullH * hs, hang, 0, Math.PI * 2);
     g.fill();
     if (fluff > 0.45) {
       const ch = at(0.2, -1.6);

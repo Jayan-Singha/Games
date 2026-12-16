@@ -143,10 +143,26 @@ export interface RigDims {
   fur: number;
   head: number;
   ears: number;
+  /** Head placement relative to the shoulder (standing and stalking), and neck thickness. */
+  neckUp: number;
+  neckUpStalk: number;
+  neckFwd: number;
+  neckW: number;
+  /** Skull radii and ear shape, before the head scale. */
+  skullW: number;
+  skullH: number;
+  earW: number;
+  earTall: number;
+  /** Gait stride multiplier: shorter legs take shorter steps. */
+  stride: number;
+  /** Fur tufts along the back and belly appear above this fluffiness. */
+  tuftsFrom: number;
 }
 
 export function rigDims(b: CatBuild): RigDims {
-  // Sliders only nudge the proportions: every setting should still look like a natural cat.
+  // Proportions follow a real cat: shoulder height a little over half the body
+  // length, a deep chest, a short neck with the head held just above the back,
+  // and smallish ears. Sliders only nudge them, so every setting still looks natural.
   const n = (v: number) => (v - 5) / 5; // -1..1
   const plump = n(b.plump);
   const legs = 1 + n(b.legs) * 0.1;
@@ -154,21 +170,31 @@ export function rigDims(b: CatBuild): RigDims {
   const s = height * legs;
   const fur = (Math.max(0, b.fur) / 10) * 0.75;
   return {
-    bodyHalf: 6 + n(b.length) * 0.9,
-    standH: 11.5 * s,
-    crouchH: 6 * s,
-    thick: 2.75 + plump * 0.6 + fur * 0.3,
-    chest: 3.0 + plump * 0.5 + fur * 0.35,
-    haunch: 2.95 + plump * 0.55 + fur * 0.25,
-    front: [5.0 * s, 4.9 * s, 1.8 * height],
-    hind: [5.0 * s, 5.2 * s, 3.7 * s],
-    legW: 1 + plump * 0.12,
+    bodyHalf: 6.1 + n(b.length) * 0.9,
+    standH: 8.6 * s,
+    crouchH: 5 * s,
+    thick: 3.45 + plump * 0.6 + fur * 0.3,
+    chest: 3.7 + plump * 0.5 + fur * 0.35,
+    haunch: 3.8 + plump * 0.55 + fur * 0.25,
+    front: [3.7 * s, 3.6 * s, 1.5 * height],
+    hind: [4.0 * s, 3.9 * s, 2.9 * s],
+    legW: 1.12 + plump * 0.13,
     tailSegs: Math.round(7 + n(b.tail) * 2),
     tailSeg: 2.3,
-    tailW: 2.3 + fur * 1.3 + plump * 0.15,
+    tailW: 2.8 + fur * 1.3 + plump * 0.15,
     fur,
-    head: 1.14 + n(b.head) * 0.09,
-    ears: 1.05 + n(b.ears) * 0.17,
+    head: 1.28 + n(b.head) * 0.1,
+    ears: 0.95 + n(b.ears) * 0.15,
+    neckUp: 2.9,
+    neckUpStalk: 0.6,
+    neckFwd: 3.4,
+    neckW: 4.2,
+    skullW: 3.1,
+    skullH: 2.8,
+    earW: 1.35,
+    earTall: 2.7,
+    stride: 0.8,
+    tuftsFrom: 0.42,
   };
 }
 
