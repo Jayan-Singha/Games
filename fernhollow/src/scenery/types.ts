@@ -1,22 +1,24 @@
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type TimeOfDay = 'day' | 'night';
-export type SceneryId = 'glade' | 'pond' | 'ridge' | 'brook';
+/** The title screen has one place: the lookout ledge above the forest. */
+export type SceneryId = 'overlook';
 
 export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
 export const TIMES: TimeOfDay[] = ['day', 'night'];
-export const SCENERIES: SceneryId[] = ['glade', 'pond', 'ridge', 'brook'];
-
-export const SCENERY_NAMES: Record<SceneryId, string> = {
-  glade: 'Old Oak Glade',
-  pond: 'Willow Pond',
-  ridge: 'Pine Ridge',
-  brook: 'Birch Brook',
-};
 
 export interface SceneryState {
   scene: SceneryId;
   season: Season;
   time: TimeOfDay;
+}
+
+/** A random season and time of day, picked fresh each time the game starts. */
+export function randomScenery(rand = Math.random): SceneryState {
+  return {
+    scene: 'overlook',
+    season: SEASONS[Math.floor(rand() * SEASONS.length)],
+    time: TIMES[Math.floor(rand() * TIMES.length)],
+  };
 }
 
 /** Season from the real date, flipped for the southern hemisphere (worked out from the time zone). */

@@ -49,7 +49,7 @@ export class PlayScene extends Phaser.Scene {
 
     // Season and time of day come from the title screen (or the real clock).
     const scenery = (this.registry.get('scenery') as SceneryState | undefined) ?? {
-      scene: 'glade',
+      scene: 'overlook',
       season: currentSeason(),
       time: currentTime(),
     };
